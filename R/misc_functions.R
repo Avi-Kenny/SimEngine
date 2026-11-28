@@ -31,6 +31,30 @@ print.sim_obj <- function(x, ...) {
 
 
 
+#' Create a text progress bar
+#'
+#' @param n_total Total number of replicates that will be run
+#' @param show Boolean; if FALSE, a no-op progress bar is returned
+#' @return A list with two functions: \code{tick(n)}, which advances the
+#'     progress bar by \code{n} replicates, and \code{close()}, which closes it
+#' @noRd
+new_progress_bar <- function(n_total, show=TRUE) {
+  if (!show || n_total<1) {
+    return(list(tick=function(n=1) {}, close=function() {}))
+  }
+  pb <- utils::txtProgressBar(min=0, max=n_total, style=3, char="#", width=40)
+  n_done <- 0
+  list(
+    tick = function(n=1) {
+      n_done <<- min(n_done+n, n_total)
+      utils::setTxtProgressBar(pb, n_done)
+    },
+    close = function() { close(pb) }
+  )
+}
+
+
+
 #' Function for internal error handling
 #'
 #' @param obj The object to check for errors (can be a list)

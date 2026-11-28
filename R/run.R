@@ -73,7 +73,12 @@ run.sim_obj <- function(sim) {
 
   }
 
-  run_script <- function(core_id) {
+  # Run the replicates assigned to core_id. If `pos` is supplied, only the
+  #     replicates at those positions (within this core's ordered list of
+  #     replicates) are run; this allows the replicates of a core to be run in
+  #     chunks so that the progress bar can be updated between chunks. If `tick`
+  #     is supplied, it is called after each replicate finishes.
+  run_script <- function(core_id, pos=NULL, tick=NULL) {
 
     # Get sim_uids corresponding to core_id
     .core_id <- core_id
@@ -180,17 +185,16 @@ run.sim_obj <- function(sim) {
 
     }
 
-    res <- pbapply::pblapply(sim_uids_to_run, run_sim_uids)
+    if (!is.null(pos)) { sim_uids_to_run <- sim_uids_to_run[pos] }
+
+    res <- lapply(sim_uids_to_run, function(i) {
+      r <- run_sim_uids(i)
+      if (!is.null(tick)) { tick() }
+      return(r)
+    })
 
     return(res)
 
-  }
-
-  # Set up progress bar
-  if (sim$config$progress_bar) {
-    pbapply::pboptions(type="txt", char="#", txt.width=40, style=3)
-  } else {
-    pbapply::pboptions(type="none")
   }
 
   # Set core_ids based on whether sims are running on cluster
@@ -211,13 +215,57 @@ run.sim_obj <- function(sim) {
     core_ids <- c(1:max(sim$internals$sim_uid_grid$core_id))
   }
 
+  # Number of replicates to run on each core
+  n_per_core <- sapply(core_ids, function(c) {
+    sum(sim$internals$sim_uid_grid$core_id==c &
+        sim$internals$sim_uid_grid$to_run==T)
+  })
+
   # Run simulations
   if (sim$config$parallel && !running_on_ccs()) {
-    # Run in parallel
-    results_lists <- parallel::parLapply(cl=..cl, core_ids, run_script)
+
+    # Run in parallel. Output printed by the workers is not displayed, so the
+    #     progress bar is drawn here by the main process. To allow this, the
+    #     replicates assigned to each core are run in a series of rounds, with
+    #     the progress bar updated after each round. Each core_id is always sent
+    #     to the same worker (so that objects cached by batch() are available).
+    ..run_script <- run_script
+    parallel::clusterExport(..cl, "..run_script", environment())
+    ..run_chunk <- function(core_id, pos) {
+      get("..run_script", envir=.GlobalEnv)(core_id, pos)
+    }
+    environment(..run_chunk) <- .GlobalEnv
+    # At the end of each round, all workers wait for the slowest one, which
+    #     wastes time when replicate runtimes vary. To keep this cost small,
+    #     each round contains at least ~25 replicates per core, and there are at
+    #     most 20 rounds (i.e., the progress bar advances in steps of >=5%).
+    n_rounds <- ifelse(sim$config$progress_bar,
+                       max(1, min(floor(max(n_per_core)/25), 20)), 1)
+    chunk_pos <- function(n, r) {
+      b <- floor(n*(r-1)/n_rounds)
+      e <- floor(n*r/n_rounds)
+      if (e>b) { return(c((b+1):e)) } else { return(integer(0)) }
+    }
+    pb <- new_progress_bar(sum(n_per_core), sim$config$progress_bar)
+    results_lists <- rep(list(list()), length(core_ids))
+    for (r in seq_len(n_rounds)) {
+      pos_list <- lapply(n_per_core, chunk_pos, r=r)
+      res_r <- parallel::clusterMap(cl=..cl, fun=..run_chunk, core_ids,
+                                    pos_list, SIMPLIFY=FALSE)
+      for (j in seq_along(core_ids)) {
+        results_lists[[j]] <- c(results_lists[[j]], res_r[[j]])
+      }
+      pb$tick(sum(sapply(res_r, length)))
+    }
+    pb$close()
+
   } else {
+
     # Run serially
-    results_lists <- lapply(core_ids, run_script)
+    pb <- new_progress_bar(sum(n_per_core), sim$config$progress_bar)
+    results_lists <- lapply(core_ids, run_script, tick=function() pb$tick(1))
+    pb$close()
+
   }
 
   # Combine lists

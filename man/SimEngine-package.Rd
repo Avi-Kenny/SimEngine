@@ -23,6 +23,7 @@ Useful links:
 
 Authors:
 \itemize{
+  \item Avi Kenny \email{avi.kenny@gmail.com}
   \item Charles Wolock \email{cwolock@uw.edu}
 }
 

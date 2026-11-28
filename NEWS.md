@@ -8,6 +8,7 @@
 
 - Deprecated the use of the `add_to_tid` environment variable in `run_on_cluster()`.
 - Additional error handling to prevent invalid names.
+- Fixed the progress bar, which jumped from 0% to 100% or was not displayed when running in parallel; the `pbapply` dependency was removed in favor of built-in progress bar code. See [https://github.com/Avi-Kenny/SimEngine/issues/83](https://github.com/Avi-Kenny/SimEngine/issues/83).
 
 # SimEngine 1.3.0
 
