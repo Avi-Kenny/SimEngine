@@ -159,6 +159,20 @@ run.sim_obj <- function(sim) {
                                   envir=sim$vars$env)
       }
 
+      # The value of .complex must be a list; otherwise, treat this as an error
+      #     in this replicate (rather than causing run() to fail after all
+      #     replicates have finished)
+      if (is.list(script_results) && !methods::is(script_results, "error") &&
+          !is.null(script_results$.complex) &&
+          !is.list(script_results$.complex)) {
+        ..msg <- "The value of `.complex` must be a list."
+        if (.catch_errors_and_warnings) {
+          script_results <- simpleError(..msg)
+        } else {
+          stop(..msg, call.=FALSE)
+        }
+      }
+
       runtime <- as.numeric(difftime(Sys.time(), ..start_time), units="secs")
 
       # If this was the last replicate in its batch, free the objects that were
@@ -319,13 +333,14 @@ run.sim_obj <- function(sim) {
 
     if (complex) {
 
-      df <- lapply(df, function(x) {
-        row <- which(sim$internals$sim_uid_grid$sim_uid==x$sim_uid)
+      rows <- match(sapply(df, function(x) x$sim_uid),
+                    sim$internals$sim_uid_grid$sim_uid)
+      df <- Map(function(x, row) {
         vars <- as.list(sim$internals$sim_uid_grid[row,sim_uid_grid_vars[-1]])
         row2 <- which(sim$levels_grid$level_id==vars$level_id)
         level_vars <- as.list(sim$levels_grid[row2,])[-1]
         return(c(x, vars, level_vars))
-      })
+      }, df, rows)
 
     } else {
 
@@ -375,16 +390,22 @@ run.sim_obj <- function(sim) {
       warning("Some invalid column names were changed.", call.=FALSE)
     }
 
-    # Handle complex results
-    if (!is.null(results_lists_ok[[1]]$results$.complex)) {
-      r_sim_uids <- results_df$sim_uid
-      names(results_lists_ok) <- as.character(paste0("sim_uid_",r_sim_uids))
-      sim$results_complex <- lapply(results_lists_ok, function(r) {
+    # Handle complex results (from all replicates that returned complex data,
+    #     not only the first replicate)
+    has_complex <- vapply(results_lists_ok, function(r) {
+      !is.null(r$results$.complex)
+    }, logical(1))
+    if (any(has_complex)) {
+      rl_complex <- results_lists_ok[has_complex]
+      names(rl_complex) <- paste0("sim_uid_",
+                                  sapply(rl_complex, function(r) r$sim_uid))
+      sim$results_complex <- lapply(rl_complex, function(r) {
         c(sim_uid=r$sim_uid, r$results$.complex)
       })
+      sim$results_complex <- add_level_vars(sim$results_complex,
+                                            sim$config$return_batch_id,
+                                            complex=T)
     }
-    sim$results_complex <- add_level_vars(sim$results_complex,
-                                          sim$config$return_batch_id, complex=T)
 
     # Add levels variables and attach to sim
     results_df <- add_level_vars(results_df, sim$config$return_batch_id)

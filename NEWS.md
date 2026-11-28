@@ -10,6 +10,7 @@
 - Additional error handling to prevent invalid names.
 - Fixed the progress bar, which jumped from 0% to 100% or was not displayed when running in parallel; the `pbapply` dependency was removed in favor of built-in progress bar code. See [https://github.com/Avi-Kenny/SimEngine/issues/83](https://github.com/Avi-Kenny/SimEngine/issues/83).
 - Sped up the setting of replicate seeds (and the lookup of replicate information), which previously took time proportional to the square of the number of replicates and dominated the runtime of simulations with very large numbers of replicates. Seeds are unchanged, so results are identical to those of previous versions. See [https://github.com/Avi-Kenny/SimEngine/issues/97](https://github.com/Avi-Kenny/SimEngine/issues/97).
+- Fixed bugs related to complex return data: complex data was discarded if the first replicate did not return any, and a `.complex` value that was not a list caused `run()` to fail after all replicates had finished (this is now treated as an error in the replicate). Added unit tests for `get_complex()`, including on a cluster and after updating a simulation. See [https://github.com/Avi-Kenny/SimEngine/issues/89](https://github.com/Avi-Kenny/SimEngine/issues/89).
 
 # SimEngine 1.3.0
 
