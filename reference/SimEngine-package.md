@@ -19,4 +19,6 @@ Useful links:
 
 Authors:
 
+- Avi Kenny <avi.kenny@gmail.com>
+
 - Charles Wolock <cwolock@uw.edu>

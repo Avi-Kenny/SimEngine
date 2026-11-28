@@ -14,6 +14,16 @@ CRAN release: 2024-04-04
 - Deprecated the use of the `add_to_tid` environment variable in
   [`run_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/run_on_cluster.md).
 - Additional error handling to prevent invalid names.
+- Fixed the progress bar, which jumped from 0% to 100% or was not
+  displayed when running in parallel; the `pbapply` dependency was
+  removed in favor of built-in progress bar code. See
+  <https://github.com/Avi-Kenny/SimEngine/issues/83>.
+- Sped up the setting of replicate seeds (and the lookup of replicate
+  information), which previously took time proportional to the square of
+  the number of replicates and dominated the runtime of simulations with
+  very large numbers of replicates. Seeds are unchanged, so results are
+  identical to those of previous versions. See
+  <https://github.com/Avi-Kenny/SimEngine/issues/97>.
 
 ## SimEngine 1.3.0
 

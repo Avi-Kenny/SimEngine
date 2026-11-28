@@ -49,6 +49,8 @@
 <h4 id="minor-changes-1-4-0">Minor changes<a class="anchor" aria-label="anchor" href="#minor-changes-1-4-0"></a></h4>
 <ul><li>Deprecated the use of the <code>add_to_tid</code> environment variable in <code><a href="../reference/run_on_cluster.html">run_on_cluster()</a></code>.</li>
 <li>Additional error handling to prevent invalid names.</li>
+<li>Fixed the progress bar, which jumped from 0% to 100% or was not displayed when running in parallel; the <code>pbapply</code> dependency was removed in favor of built-in progress bar code. See <a href="https://github.com/Avi-Kenny/SimEngine/issues/83" class="external-link">https://github.com/Avi-Kenny/SimEngine/issues/83</a>.</li>
+<li>Sped up the setting of replicate seeds (and the lookup of replicate information), which previously took time proportional to the square of the number of replicates and dominated the runtime of simulations with very large numbers of replicates. Seeds are unchanged, so results are identical to those of previous versions. See <a href="https://github.com/Avi-Kenny/SimEngine/issues/97" class="external-link">https://github.com/Avi-Kenny/SimEngine/issues/97</a>.</li>
 </ul></div>
 </div>
     <div class="section level2">
