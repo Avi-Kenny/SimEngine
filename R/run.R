@@ -110,7 +110,7 @@ run.sim_obj <- function(sim) {
       ..start_time <- Sys.time()
 
       # Set up references to levels row (L)
-      ind1 <- which(sim$internals$sim_uid_grid$sim_uid==i)
+      ind1 <- ..uid_to_row[i]
       .level_id <- sim$internals$sim_uid_grid$level_id[ind1]
       ind2 <- which(sim$levels_grid$level_id==.level_id)
       L <- as.list(sim$levels_grid[ind2,])
@@ -133,8 +133,7 @@ run.sim_obj <- function(sim) {
       rm(levs, L)
 
       # Set the seed
-      set.seed(sim$config$seed)
-      set.seed(as.integer((1e9*runif(i))[i]))
+      set.seed(..seeds[i])
 
       # Actually run the run
       # Use withCallingHandlers to catch warnings and tryCatch to catch errors
@@ -186,6 +185,15 @@ run.sim_obj <- function(sim) {
     }
 
     if (!is.null(pos)) { sim_uids_to_run <- sim_uids_to_run[pos] }
+
+    ..uid_to_row <- integer(max(sim$internals$sim_uid_grid$sim_uid))
+    ..uid_to_row[sim$internals$sim_uid_grid$sim_uid] <-
+      seq_len(nrow(sim$internals$sim_uid_grid))
+
+    if (length(sim_uids_to_run)>0) {
+      set.seed(sim$config$seed)
+      ..seeds <- as.integer(1e9*runif(max(sim_uids_to_run)))
+    }
 
     res <- lapply(sim_uids_to_run, function(i) {
       r <- run_sim_uids(i)
