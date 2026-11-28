@@ -13,3 +13,4 @@
 ^_pkgdown\.yml$
 ^pkgdown$
 ^paper$
+^\.claude$
