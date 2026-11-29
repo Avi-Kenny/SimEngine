@@ -31,6 +31,27 @@
 #'     \item{\code{session_info}: The results of a call to utils::sessionInfo()
 #'     that occures when \link{new_sim} is called.}
 #'
+#'     \item{\code{start_time}: The time at which the simulation started
+#'     running. When running on a cluster computing system, this is the time at
+#'     which the \code{first} block started. If the simulation is updated (via
+#'     \code{\link{update_sim}} or \code{\link{update_sim_on_cluster}}), this
+#'     remains the start time of the original run.}
+#'
+#'     \item{\code{end_time}: The time at which the simulation finished running.
+#'     When running on a cluster computing system, this is the time at which
+#'     the results were compiled in the \code{last} block (before the
+#'     \code{last} code is run). If the simulation is updated, this is the
+#'     time at which the most recent update finished.}
+#'
+#'     \item{\code{total_runtime}: The total runtime of the simulation, in
+#'     seconds. When running on a cluster computing system, this is the time
+#'     between the start of the \code{first} block and the end of the
+#'     compilation of results in the \code{last} block (so it includes any time
+#'     that jobs spent waiting in the queue). If the simulation is updated, the
+#'     runtime of each update is added to this value; since time between runs
+#'     is excluded, this may be less than the difference between
+#'     \code{end_time} and \code{start_time}.}
+#'
 #'    }
 #' @return The value of the internal variable.
 #' @examples

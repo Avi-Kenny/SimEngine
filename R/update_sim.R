@@ -110,6 +110,13 @@ update_sim.sim_obj <- function(sim, keep_errors=T) {
     # Reset sim_uid_grid$to_run
     sim$internals$sim_uid_grid$to_run <- F
 
+    # Update runtime variables: start_time remains the start time of the
+    #     original run, end_time becomes the end time of this update, and the
+    #     runtime of this update is added to total_runtime
+    sim$vars$end_time <- sim_copy$vars$end_time
+    sim$vars$total_runtime <- sum(sim$vars$total_runtime,
+                                  sim_copy$vars$total_runtime)
+
     # Update run_state variable
     sim$vars$run_state <- update_run_state(sim)
 

@@ -126,7 +126,14 @@ cluster_execute <- function(
 
     # Save simulation object
     ..sim$internals$sim_var <- ..sim_var
-    ..sim$vars$start_time <- ..start_time
+
+    # Record the start time of this cluster job; this is used in the `last`
+    #     block to calculate end_time and total_runtime. If this is an update,
+    #     start_time remains the start time of the original run.
+    ..sim$internals$job_start_time <- ..start_time
+    if (!update_switch || is.null(..sim$vars$start_time)) {
+      ..sim$vars$start_time <- ..start_time
+    }
     # ..sim$config$parallel <- TRUE # Phasing out with SimEngine 1.2.1
     saveRDS(..sim, file=..path_sim_obj)
 
@@ -350,6 +357,28 @@ cluster_execute <- function(
       # Reset sim_uid_grid$to_run
       ..sim$internals$sim_uid_grid$to_run <- F
 
+      # Update runtime variables. This is done before saving the simulation
+      #     object and running the 'last' code, so that these variables are
+      #     available within the 'last' code and are saved even if there is an
+      #     error with the 'last' code. The runtime of this cluster job is the
+      #     time between the start of the 'first' block and now. If this is an
+      #     update, it is added to the total_runtime of the original run.
+      ..end_time <- Sys.time()
+      ..job_start_time <- ..sim$internals$job_start_time
+      if (is.null(..job_start_time)) { ..job_start_time <- ..sim$vars$start_time }
+      ..job_runtime <- as.numeric(
+        difftime(..end_time, ..job_start_time),
+        units = "secs"
+      )
+      ..sim$vars$end_time <- ..end_time
+      if (update_switch) {
+        ..sim$vars$total_runtime <- sum(..sim$vars$total_runtime,
+                                        ..job_runtime)
+      } else {
+        ..sim$vars$total_runtime <- ..job_runtime
+      }
+      ..sim$internals$job_start_time <- NULL
+
       # Delete individual results files and save simulation object
       # This is done before running the 'last' code so that the compiled
       #     simulation object is saved even if there's an error with the 'last'
@@ -378,11 +407,6 @@ cluster_execute <- function(
 
       # Save final simulation object (a second time, if 'last' code had no
       #     errors)
-      ..sim$vars$end_time <- Sys.time()
-      ..sim$vars$total_runtime <- as.numeric(
-        difftime(..sim$vars$end_time, ..sim$vars$start_time),
-        units = "secs"
-      )
       saveRDS(..sim, file=..path_sim_obj)
     }
 
