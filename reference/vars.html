@@ -83,6 +83,24 @@
     errors).</p></li>
 <li><p><code>session_info</code>: The results of a call to utils::sessionInfo()
     that occures when <a href="new_sim.html">new_sim</a> is called.</p></li>
+<li><p><code>start_time</code>: The time at which the simulation started
+    running. When running on a cluster computing system, this is the time at
+    which the <code>first</code> block started. If the simulation is updated (via
+    <code><a href="update_sim.html">update_sim</a></code> or <code><a href="update_sim_on_cluster.html">update_sim_on_cluster</a></code>), this
+    remains the start time of the original run.</p></li>
+<li><p><code>end_time</code>: The time at which the simulation finished running.
+    When running on a cluster computing system, this is the time at which
+    the results were compiled in the <code>last</code> block (before the
+    <code>last</code> code is run). If the simulation is updated, this is the
+    time at which the most recent update finished.</p></li>
+<li><p><code>total_runtime</code>: The total runtime of the simulation, in
+    seconds. When running on a cluster computing system, this is the time
+    between the start of the <code>first</code> block and the end of the
+    compilation of results in the <code>last</code> block (so it includes any time
+    that jobs spent waiting in the queue). If the simulation is updated, the
+    runtime of each update is added to this value; since time between runs
+    is excluded, this may be less than the difference between
+    <code>end_time</code> and <code>start_time</code>.</p></li>
 </ul></dd>
 
 </dl></div>

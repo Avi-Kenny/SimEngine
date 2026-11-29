@@ -24,6 +24,22 @@ CRAN release: 2024-04-04
   very large numbers of replicates. Seeds are unchanged, so results are
   identical to those of previous versions. See
   <https://github.com/Avi-Kenny/SimEngine/issues/97>.
+- Fixed bugs related to complex return data: complex data was discarded
+  if the first replicate did not return any, and a `.complex` value that
+  was not a list caused
+  [`run()`](https://avi-kenny.github.io/SimEngine/reference/run.md) to
+  fail after all replicates had finished (this is now treated as an
+  error in the replicate). Added unit tests for
+  [`get_complex()`](https://avi-kenny.github.io/SimEngine/reference/get_complex.md),
+  including on a cluster and after updating a simulation. See
+  <https://github.com/Avi-Kenny/SimEngine/issues/89>.
+- Fixed the `end_time` and `total_runtime` variables when running on a
+  cluster; these are now available within the `last` block and are saved
+  even if the `last` code has an error. When a simulation is updated
+  (locally or on a cluster), `start_time` remains the start time of the
+  original run, `end_time` is the end time of the most recent update,
+  and the runtime of the update is added to `total_runtime`. See
+  <https://github.com/Avi-Kenny/SimEngine/issues/86>.
 
 ## SimEngine 1.3.0
 

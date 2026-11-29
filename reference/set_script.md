@@ -68,10 +68,10 @@ sim %<>% set_script(function() {
   model <- lm(y~x, data=dat)
   return (list(
     "beta1_hat" = model$coefficients[[2]],
-    ".complex" = model
+    ".complex" = list(model=model)
   ))
 })
 sim %<>% run()
 sim$results %>% print()
-get_complex(sim, 1) %>% print()
+get_complex(sim, 1)$model %>% summary() %>% print()
 ```

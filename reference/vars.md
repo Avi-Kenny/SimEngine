@@ -46,6 +46,29 @@ vars(sim, var)
     [new_sim](https://avi-kenny.github.io/SimEngine/reference/new_sim.md)
     is called.
 
+  - `start_time`: The time at which the simulation started running. When
+    running on a cluster computing system, this is the time at which the
+    `first` block started. If the simulation is updated (via
+    [`update_sim`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md)
+    or
+    [`update_sim_on_cluster`](https://avi-kenny.github.io/SimEngine/reference/update_sim_on_cluster.md)),
+    this remains the start time of the original run.
+
+  - `end_time`: The time at which the simulation finished running. When
+    running on a cluster computing system, this is the time at which the
+    results were compiled in the `last` block (before the `last` code is
+    run). If the simulation is updated, this is the time at which the
+    most recent update finished.
+
+  - `total_runtime`: The total runtime of the simulation, in seconds.
+    When running on a cluster computing system, this is the time between
+    the start of the `first` block and the end of the compilation of
+    results in the `last` block (so it includes any time that jobs spent
+    waiting in the queue). If the simulation is updated, the runtime of
+    each update is added to this value; since time between runs is
+    excluded, this may be less than the difference between `end_time`
+    and `start_time`.
+
 ## Value
 
 The value of the internal variable.

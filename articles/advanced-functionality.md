@@ -138,12 +138,12 @@ function, as usual:
 
 head(sim$results)
 #>   sim_uid level_id rep_id    n     runtime beta0_hat  beta1_hat
-#> 1       1        1      1   10 0.003190994  4.357518 -0.8661117
-#> 2       4        1      2   10 0.001116276  1.796235  3.7833815
-#> 3       2        2      1  100 0.004273653  2.648096  2.2148375
-#> 4       5        2      2  100 0.001079321  3.095621  1.7386195
-#> 5       3        3      1 1000 0.001554728  3.076829  1.9557942
-#> 6       6        3      2 1000 0.001281738  2.964774  2.0288481
+#> 1       1        1      1   10 0.003361940  4.357518 -0.8661117
+#> 2       4        1      2   10 0.001164913  1.796235  3.7833815
+#> 3       2        2      1  100 0.004396200  2.648096  2.2148375
+#> 4       5        2      2  100 0.001143694  3.095621  1.7386195
+#> 5       3        3      1 1000 0.001498461  3.076829  1.9557942
+#> 6       6        3      2 1000 0.001350164  2.964774  2.0288481
 ```
 
 To examine the complex return data, we can use the function
@@ -483,8 +483,8 @@ sim %<>% run()
 #> Done. Errors detected in 25% of simulation replicates. Warnings detected in 0% of simulation replicates.
 print(sim$errors)
 #>   sim_uid level_id rep_id Sigma      runtime                          message
-#> 1       5        3      1    s2 0.0004045963 'Sigma' is not positive definite
-#> 2       6        3      2    s2 0.0003879070 'Sigma' is not positive definite
+#> 1       5        3      1    s2 0.0004701614 'Sigma' is not positive definite
+#> 2       6        3      2    s2 0.0004301071 'Sigma' is not positive definite
 #>                                                      call
 #> 1 MASS::mvrnorm(n = 1, mu = c(0, 0), Sigma = L$Sigma$mtx)
 #> 2 MASS::mvrnorm(n = 1, mu = c(0, 0), Sigma = L$Sigma$mtx)
