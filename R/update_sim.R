@@ -56,15 +56,10 @@ update_sim.sim_obj <- function(sim, keep_errors=T) {
   }
   handle_errors(keep_errors, "is.boolean")
 
-  # Add "global" objects to simulation object run environment (excluding
-  #     simulation object); these are not necessarily in the global environment,
-  #     but are in the environment the new_sim() call is executed within.
-  for (obj_name in ls(sim$internals$env_calling, all.names=T)) {
-    obj <- get(x=obj_name, envir=sim$internals$env_calling)
-    if (!methods::is(obj,"sim_obj") && obj_name!="L") {
-      assign(x=obj_name, value=obj, envir=sim$vars$env)
-    }
-  }
+  # Add objects visible from the environment the new_sim() call is executed
+  #     within to the simulation object run environment (see
+  #     add_calling_objects)
+  add_calling_objects(sim)
 
   # if (!keep_errors) { sim$errors <- "No errors" }
 

@@ -41,6 +41,12 @@ run.sim_obj <- function(sim) {
 
   sim$vars$start_time <- Sys.time()
 
+  # Refresh the objects visible from the environment the new_sim() call was
+  #     executed within, so that objects created or changed after set_script()
+  #     was called are available to the simulation script (in particular, this
+  #     is needed when running in parallel; see add_calling_objects)
+  add_calling_objects(sim)
+
   # # This allows for update_on_cluster() to be run locally
   # if (sim$config$parallel=="cluster" && !running_on_ccs()) {
   #   sim$config$parallel <- "none"

@@ -389,6 +389,59 @@ running_on_ccs <- function() { as.logical(Sys.getenv("sim_run")!="") }
 
 
 
+#' Copy objects visible from the new_sim() calling environment into sim$vars$env
+#'
+#' @description The simulation script is run within sim$vars$env. When running
+#'     serially, objects that are not in sim$vars$env can still be found via R's
+#'     usual scoping rules, but when running in parallel, only the objects in
+#'     sim$vars$env are sent to the worker processes. To make all modes behave
+#'     the same way, this function copies every object that is visible from the
+#'     environment in which new_sim() was called into sim$vars$env. This
+#'     includes objects in the calling environment itself, in any enclosing
+#'     environments (e.g., when new_sim() is called inside a function), and in
+#'     the global environment. If an object name appears in more than one of
+#'     these environments, the innermost one is used, consistent with R's
+#'     scoping rules. The search stops at the global environment. If a package
+#'     namespace is reached first (e.g., if new_sim() is called within package
+#'     code), its contents are skipped and the search continues with the global
+#'     environment, mirroring R's lookup order. Simulation objects and objects
+#'     named "L" are skipped.
+#' @param sim A simulation object of class \code{sim_obj}, usually created by
+#'     \code{\link{new_sim}}
+#' @return NULL (invisibly); sim$vars$env is modified in place
+#' @noRd
+add_calling_objects <- function(sim) {
+
+  env <- sim$internals$env_calling
+  if (!is.environment(env)) { return(invisible(NULL)) }
+  seen <- character(0)
+
+  while (!identical(env, emptyenv()) && !identical(env, baseenv())) {
+    # A package namespace is followed (via its imports and the base namespace)
+    #     by the global environment; namespace contents are not copied, since
+    #     they are available wherever the package is loaded
+    if (isNamespace(env)) { env <- globalenv() }
+    for (obj_name in setdiff(ls(env, all.names=T), seen)) {
+      seen <- c(seen, obj_name)
+      if (obj_name=="L") { next }
+      # Skip objects that cannot be evaluated (e.g., a missing argument of the
+      #     function in which new_sim() was called)
+      obj <- tryCatch(get(x=obj_name, envir=env, inherits=FALSE),
+                      error = function(e) { sim })
+      if (!methods::is(obj, "sim_obj")) {
+        assign(x=obj_name, value=obj, envir=sim$vars$env)
+      }
+    }
+    if (identical(env, globalenv())) { break }
+    env <- parent.env(env)
+  }
+
+  return(invisible(NULL))
+
+}
+
+
+
 #' Delete results/warnings/errors corresponding to inactive sim_uids
 #'
 #' @param sim A simulation object of class \code{sim_obj}, usually created by
