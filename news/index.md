@@ -40,6 +40,16 @@ CRAN release: 2024-04-04
   original run, `end_time` is the end time of the most recent update,
   and the runtime of the update is added to `total_runtime`. See
   <https://github.com/Avi-Kenny/SimEngine/issues/86>.
+- When running in parallel, global objects (and objects in enclosing
+  function environments) are now available to the simulation script when
+  [`new_sim()`](https://avi-kenny.github.io/SimEngine/reference/new_sim.md)
+  is called inside a function; previously this only worked when running
+  serially. Objects are now also refreshed when
+  [`run()`](https://avi-kenny.github.io/SimEngine/reference/run.md) is
+  called, so objects created or changed after
+  [`set_script()`](https://avi-kenny.github.io/SimEngine/reference/set_script.md)
+  is called are available in all modes. See
+  <https://github.com/Avi-Kenny/SimEngine/issues/99>.
 
 ## SimEngine 1.3.0
 

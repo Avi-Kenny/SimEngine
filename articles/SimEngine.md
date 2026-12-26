@@ -224,12 +224,12 @@ directly accessed via the `sim$results` dataframe.
 
 head(sim$results)
 #>   sim_uid level_id rep_id estimator  n      runtime lambda_hat
-#> 1       1        1      1         M 10 0.0005018711       21.2
-#> 2       7        1      2         M 10 0.0003347397       19.8
-#> 3       8        1      3         M 10 0.0003175735       19.0
-#> 4       9        1      4         M 10 0.0003488064       22.3
-#> 5      10        1      5         M 10 0.0003561974       21.2
-#> 6      11        1      6         M 10 0.0004432201       20.0
+#> 1       1        1      1         M 10 0.0005509853       21.2
+#> 2       7        1      2         M 10 0.0003516674       19.8
+#> 3       8        1      3         M 10 0.0003328323       19.0
+#> 4       9        1      4         M 10 0.0003104210       22.3
+#> 5      10        1      5         M 10 0.0003020763       21.2
+#> 6      11        1      6         M 10 0.0003244877       20.0
 ```
 
 Above, the `sim_uid` uniquely identifies a single simulation replicate
