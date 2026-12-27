@@ -217,6 +217,71 @@ We note the following about the `batch()` function:
 * If the simulation is being run in parallel (either locally or on a CCS), `n_cores` cannot exceed the number of batches, since all simulations within a batch must run on the same core.
 * If the simulation script uses the `batch()` function, the simulation cannot be updated using the `update_sim()` or `update_sim_on_cluster()` functions, with the exception of updates that only entail removing simulation replicates.
 
+## Updating a simulation
+
+After a simulation has been run, it can be modified using `update_sim()`, without repeating any of the work that has already been done. This is useful for adding simulation replicates (e.g., to reduce Monte Carlo error), adding new level values, or "subsetting" a simulation by removing level values or replicates. In all cases, the process has two steps. First, use `set_levels()` and/or `set_config()` to describe what the simulation should look like *after* the update. Second, call `update_sim()`, which compares this to what has already been run, runs whatever is missing, and removes whatever is no longer needed. To illustrate, we start by running the following simulation, which has four scenarios and ten replicates per scenario:
+
+```{r}
+sim <- new_sim()
+create_data <- function(n, mu) { rnorm(n=n, mean=mu) }
+sim %<>% set_levels(n=c(10,100), mu=c(3,5))
+sim %<>% set_config(num_sim=10)
+sim %<>% set_script(function() {
+  dat <- create_data(n=L$n, mu=L$mu)
+  return(list("mu_hat"=mean(dat)))
+})
+sim %<>% run()
+sim %>% summarize(list(stat="mean", x="mu_hat"))
+```
+
+### Adding replicates and level values
+
+Below, we increase the number of replicates per scenario from 10 to 20 and add the level value `n=1000`. Note that `num_sim` is the new *total* number of replicates per scenario, not the number to add. Similarly, `set_levels()` must be given the complete set of level values, including the existing ones that should be kept. Before calling `update_sim()`, we can use `vars()` to check how many new replicates will be run; in this case, there are 10 for each of the four existing scenarios and 20 for each of the two new scenarios.
+
+```{r}
+sim %<>% set_levels(n=c(10,100,1000), mu=c(3,5))
+sim %<>% set_config(num_sim=20)
+vars(sim, "num_sim_total")
+sim %<>% update_sim()
+sim %>% summarize(list(stat="mean", x="mu_hat"))
+```
+
+### Subsetting a simulation
+
+A simulation can also be subsetted by removing level values, replicates, or both. To do so, leave the unwanted values out of the call to `set_levels()` and/or set `num_sim` to a smaller number. Results, errors, warnings, and complex return data corresponding to the removed replicates are deleted when `update_sim()` is called. If the number of replicates is reduced, the replicates with the highest `rep_id` values are removed. Below, we remove the level value `n=10` and keep the first 15 replicates of each remaining scenario:
+
+```{r}
+sim_subset <- sim
+sim_subset %<>% set_levels(n=c(100,1000), mu=c(3,5))
+sim_subset %<>% set_config(num_sim=15)
+sim_subset %<>% update_sim()
+sim_subset %>% summarize(list(stat="mean", x="mu_hat"))
+```
+
+To remove specific scenarios (i.e., combinations of level values), rather than all scenarios involving a particular level value, use the `.keep` option of `set_levels()`, as described [above](#complex-simulation-levels):
+
+```{r}
+print(sim$levels_grid)
+sim_subset <- sim
+sim_subset %<>% set_levels(.keep=c(1,2,4))
+sim_subset %<>% update_sim()
+sim_subset %>% summarize(list(stat="mean", x="mu_hat"))
+```
+
+Removing replicates is permanent. If level values or replicates are removed and later added back to the same simulation object, the corresponding replicates will *not* be run again, and so they will be missing from the results. For this reason, we recommend subsetting a copy of the simulation object, as was done above with `sim_subset`.
+
+Additions and removals can be combined in a single update; for example, one level value can be replaced with another by calling `set_levels()` once.
+
+### Notes on updating
+
+* Only the *values* of existing level variables can be changed; it is not possible to add or remove level variables themselves. If you might want to vary something later on, include it as a level variable with a single value when the simulation is first run.
+* The simulation script cannot be changed once a simulation has been run.
+* If the simulation script uses the `batch()` function, replicates can be removed but not added.
+* Replicates that have already been run are not affected by an update. However, a simulation that is run and then updated will not necessarily give the same results as one in which all replicates are run at once, even if the same seed is used, since the seed of each replicate depends on the order in which replicates were added. To reproduce the results of an updated simulation, repeat the same sequence of runs and updates.
+* After an update, `vars(sim, "total_runtime")` equals the combined runtime of the original run and all updates.
+
+To update a simulation on a cluster computing system, see the [Parallelization](parallelization.html) documentation.
+
 ## Random number generator seeds
 
 In statistical research, it is desirable to be able to reproduce the exact results of a simulation study. Since R code often involves stochastic (random) functions like `rnorm()` or `sample()` that return different values when called multiple times, reproducibility is not guaranteed. In a simple R script, calling the `set.seed()` function at the beginning of the script ensures that the stochastic functions that follow will produce the same results whenever the script is run. However, a more nuanced strategy is needed when running simulations. When running 100 replicates of the same simulation, we do not want each replicate to return identical results; rather, we would like for each replicate to be different from one another, but for *the entire set of replicates* to be the same when the entire simulation is run twice in a row. **SimEngine** manages this process, even when simulations are being run in parallel locally or on a cluster computing system. In **SimEngine**, a single "global seed" is used to generate a different seed for each simulation replicate. The `set_config()` function is used to set or change this global seed:

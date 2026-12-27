@@ -46,7 +46,7 @@
 #' update_sim_on_cluster(
 #'   first = {
 #'     sim <- readRDS("sim.rds")
-#'     sim %<>% set_levels(n=c(100,500,1000))
+#'     sim %<>% set_levels(estimator = c("M","V"), n = c(100,500,1000))
 #'   },
 #'   main = {
 #'     sim %<>% update_sim()

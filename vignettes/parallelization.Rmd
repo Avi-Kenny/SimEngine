@@ -169,13 +169,13 @@ run_on_cluster(
 
 ### Updating a simulation on a CCS
 
-To update a simulation on a CCS, the `update_sim_on_cluster()` function can be used. The workflow is similar to that of `run_on_cluster()`, with several key differences. Instead of creating a new simulation object in the `first` block using `new_sim()`, the existing simulation object (which would have been saved to the filesystem when `run_on_cluster()` was called originally) is loaded using `readRDS()`. Then, the functions `set_levels()` and/or `set_config()` are called to specify the desired updates. In the `main` block, `update_sim()` is called (instead of `run()`). In the `last` block, code can remain the same or change as needed. These differences are illustrated in the code below.
+To update a simulation on a CCS, the `update_sim_on_cluster()` function can be used. The workflow is similar to that of `run_on_cluster()`, with several key differences. Instead of creating a new simulation object in the `first` block using `new_sim()`, the existing simulation object (which would have been saved to the filesystem when `run_on_cluster()` was called originally) is loaded using `readRDS()`. Then, the functions `set_levels()` and/or `set_config()` are called to specify the desired updates. In the `main` block, `update_sim()` is called (instead of `run()`). In the `last` block, code can remain the same or change as needed. These differences are illustrated in the code below, which updates the simulation from the [Cluster parallelization](#cluster-parallelization) section by adding the level value `n=500` and removing the level value `n=10`.
 
 ```r
 update_sim_on_cluster(
   first = {
     sim <- readRDS("sim.rds")
-    sim %<>% set_levels(n=c(100,500,1000))
+    sim %<>% set_levels(estimator = c("M","V"), n = c(100,500,1000))
   },
   main = {
     sim %<>% update_sim()
@@ -187,4 +187,29 @@ update_sim_on_cluster(
 )        
 ```
 
-Submission of this code via a job scheduler proceeds in the same manner as described earlier for `run_on_cluster()`.
+As with `update_sim()`, the calls to `set_levels()` and `set_config()` should describe the entire simulation as it should be *after* the update. Every level variable must be included in `set_levels()`, along with all of the level values that should be kept, and `num_sim` is the new total number of replicates per scenario. See the [Advanced functionality](advanced-functionality.html#updating-a-simulation) documentation for more information, including restrictions on what can be updated.
+
+Submission of this code via a job scheduler proceeds in the same manner as described earlier for `run_on_cluster()`, using the `sim_run` values `'first'`, `'main'`, and `'last'`. However, the size of the job array may need to change, since only the *new* replicates are run in the `main` block. In the example above, 200 new replicates are needed (100 for each of the two scenarios with `n=500`). The value of `n_cores` is carried over from the original simulation, and so the option `--array=1-20` can be used again. If the number of new replicates is smaller than `n_cores`, use `set_config()` in the `first` block to lower `n_cores` to at most the number of new replicates, and change the job array to match. The number of new replicates can be checked by adding the line `print(vars(sim, "num_sim_total"))` to the end of the `first` block.
+
+### Subsetting a simulation on a CCS
+
+The `update_sim_on_cluster()` function can also be used to "subset" a simulation by removing level values and/or replicates. For example, the following `first` block will remove all results with `n=10` and keep only the first 50 replicates of each remaining scenario:
+
+```r
+first = {
+  sim <- readRDS("sim.rds")
+  sim %<>% set_levels(estimator = c("M","V"), n = c(100,1000))
+  sim %<>% set_config(num_sim=50)
+}
+```
+
+If an update only removes level values or replicates, there is nothing to run in the `main` block, and so the job array should be skipped; submit the `first` job, followed by the `last` job:
+
+```bash
+sbatch --export=sim_run='first' run_sim.sh
+#> Submitted batch job 104
+sbatch --export=sim_run='last' --depend=afterok:104 run_sim.sh
+#> Submitted batch job 105
+```
+
+Note that the updated simulation object overwrites the existing `sim.rds` file, and that removed results cannot be recovered. If you may need the original results, make a copy of `sim.rds` before updating. Alternatively, since subsetting does not involve running any replicates, you can load the simulation object with `readRDS()` in an ordinary R session and subset it using `update_sim()`.
