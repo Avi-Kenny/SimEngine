@@ -14,6 +14,8 @@
 - Fixed the `end_time` and `total_runtime` variables when running on a cluster; these are now available within the `last` block and are saved even if the `last` code has an error. When a simulation is updated (locally or on a cluster), `start_time` remains the start time of the original run, `end_time` is the end time of the most recent update, and the runtime of the update is added to `total_runtime`. See [https://github.com/Avi-Kenny/SimEngine/issues/86](https://github.com/Avi-Kenny/SimEngine/issues/86).
 - When running in parallel, global objects (and objects in enclosing function environments) are now available to the simulation script when `new_sim()` is called inside a function; previously this only worked when running serially. Objects are now also refreshed when `run()` is called, so objects created or changed after `set_script()` is called are available in all modes. See [https://github.com/Avi-Kenny/SimEngine/issues/99](https://github.com/Avi-Kenny/SimEngine/issues/99).
 - Expanded the documentation on updating and subsetting simulations, both locally (Advanced functionality vignette) and on a cluster (Parallelization vignette). See [https://github.com/Avi-Kenny/SimEngine/issues/88](https://github.com/Avi-Kenny/SimEngine/issues/88).
+- Fixed the `keep_errors=FALSE` option of `update_sim()` and `update_sim_on_cluster()`, which previously had no effect; replicates that had errors are now rerun.
+- Fixed a bug in which level values or replicates that were removed and later added back (via `set_levels()` or `set_config()`) were never run, both before and after the initial call to `run()`.
 
 # SimEngine 1.3.0
 

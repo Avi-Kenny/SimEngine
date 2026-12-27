@@ -34,6 +34,20 @@ cluster_execute <- function(
   if (!running_on_ccs()) {
 
     eval(first, envir=..env_calling)
+
+    # Mark replicates that had errors to be run again
+    if (update_switch && !keep_errors) {
+      ..sim_vars <- Filter(function(obj_name) {
+        methods::is(get(x=obj_name, envir=..env_calling), "sim_obj")
+      }, ls(..env_calling, all.names=T))
+      if (length(..sim_vars)!=1) {
+        stop(paste("If keep_errors=FALSE, exactly one simulation object must",
+                   "exist after the `first` block is run"))
+      }
+      assign(x=..sim_vars, envir=..env_calling,
+             value=rerun_errors(get(..sim_vars, envir=..env_calling)))
+    }
+
     eval(main, envir=..env_calling)
     eval(last, envir=..env_calling)
 
@@ -123,6 +137,9 @@ cluster_execute <- function(
     # Get reference to simulation object
     ..sim <- get(..sim_var, envir=..env_calling)
     # .add_objs(..env_calling, ..sim$vars$env) # Phasing out with SimEngine 1.2.1
+
+    # Mark replicates that had errors to be run again
+    if (update_switch && !keep_errors) { ..sim <- rerun_errors(..sim) }
 
     # Save simulation object
     ..sim$internals$sim_var <- ..sim_var

@@ -12,7 +12,9 @@
 #'     function
 #' @param keep_errors logical (\code{TRUE} by default); if \code{TRUE}, do not
 #'     try to re-run simulation reps that results in errors previously; if
-#'     \code{FALSE}, attempt to run those reps again
+#'     \code{FALSE}, attempt to run those reps again. This has no effect when
+#'     running on a cluster computing system; use the \code{keep_errors}
+#'     argument of \code{\link{update_sim_on_cluster}} instead.
 #' @details \itemize{
 #'   \item{It is not possible to add new level variables, only new levels of the
 #'   existing variables. Because of this, it is best practice to include all
@@ -61,11 +63,11 @@ update_sim.sim_obj <- function(sim, keep_errors=T) {
   #     add_calling_objects)
   add_calling_objects(sim)
 
-  # if (!keep_errors) { sim$errors <- "No errors" }
-
   if (running_on_ccs()) {
 
-    # If on cluster, delete old results/errors/warnings
+    # If on cluster, delete old results/errors/warnings; note that keep_errors
+    #     is handled by cluster_execute(), since the set of replicates to run
+    #     must be determined in the `first` block
     sim$results <- NULL
     sim$results_complex <- list()
     sim$errors <- NULL
@@ -75,6 +77,9 @@ update_sim.sim_obj <- function(sim, keep_errors=T) {
 
     # Remove inactive results/errors/warnings
     sim <- delete_inactive_rwe(sim)
+
+    # Mark replicates that had errors to be run again
+    if (!keep_errors) { sim <- rerun_errors(sim) }
 
   }
 

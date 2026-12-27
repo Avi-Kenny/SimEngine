@@ -268,7 +268,7 @@ sim_subset %<>% update_sim()
 sim_subset %>% summarize(list(stat="mean", x="mu_hat"))
 ```
 
-Removing replicates is permanent. If level values or replicates are removed and later added back to the same simulation object, the corresponding replicates will *not* be run again, and so they will be missing from the results. For this reason, we recommend subsetting a copy of the simulation object, as was done above with `sim_subset`.
+Once `update_sim()` has been called, the results of removed replicates cannot be recovered without running those replicates again. If level values or replicates are removed and later added back, the corresponding replicates will be rerun (using the same seeds as before) the next time `update_sim()` is called. To avoid having to do this, we recommend subsetting a copy of the simulation object, as was done above with `sim_subset`.
 
 Additions and removals can be combined in a single update; for example, one level value can be replaced with another by calling `set_levels()` once.
 
@@ -276,8 +276,9 @@ Additions and removals can be combined in a single update; for example, one leve
 
 * Only the *values* of existing level variables can be changed; it is not possible to add or remove level variables themselves. If you might want to vary something later on, include it as a level variable with a single value when the simulation is first run.
 * The simulation script cannot be changed once a simulation has been run.
-* If the simulation script uses the `batch()` function, replicates can be removed but not added.
-* Replicates that have already been run are not affected by an update. However, a simulation that is run and then updated will not necessarily give the same results as one in which all replicates are run at once, even if the same seed is used, since the seed of each replicate depends on the order in which replicates were added. To reproduce the results of an updated simulation, repeat the same sequence of runs and updates.
+* If the simulation script uses the `batch()` function, replicates can be removed but not added or rerun.
+* By default, replicates that resulted in errors are not run again. To rerun them, use `update_sim(keep_errors=FALSE)`; see [Debugging and error/warning handling](#debugging-and-errorwarning-handling).
+* Replicates that have already been run successfully are not affected by an update. However, a simulation that is run and then updated will not necessarily give the same results as one in which all replicates are run at once, even if the same seed is used, since the seed of each replicate depends on the order in which replicates were added. To reproduce the results of an updated simulation, repeat the same sequence of runs and updates.
 * After an update, `vars(sim, "total_runtime")` equals the combined runtime of the original run and all updates.
 
 To update a simulation on a cluster computing system, see the [Parallelization](parallelization.html) documentation.
@@ -320,11 +321,22 @@ sim %<>% run()
 print(sim$errors)
 ```
 
-From the output above, we see that the code fails for the simulation replicates that use the level with `Sigma="s2"` because it uses an invalid (not positive definite) covariance matrix. Similarly, if a simulation involves replicates that throw warnings, all warnings are logged and stored in the dataframe `sim$warnings`. If an error occurs for a subset of simulation replicates and that error is fixed, it is possible to rerun the replicates that had errors, as follows:
+From the output above, we see that the code fails for the simulation replicates that use the level with `Sigma="s2"` because it uses an invalid (not positive definite) covariance matrix. Similarly, if a simulation involves replicates that throw warnings, all warnings are logged and stored in the dataframe `sim$warnings`. If an error occurs for a subset of simulation replicates and that error is fixed, it is possible to rerun only the replicates that had errors, using the `keep_errors=FALSE` option of `update_sim()`. Below, we correct the invalid covariance matrix and then rerun the two replicates that failed:
 
 ```{r}
+sim %<>% set_levels(
+  Sigma = list(
+    s1 = list(mtx=matrix(c(3,1,1,2), nrow=2)),
+    s3 = list(mtx=matrix(c(4,3,3,9), nrow=2)),
+    s2 = list(mtx=matrix(c(2,1,1,2), nrow=2)),
+    s4 = list(mtx=matrix(c(8,2,2,6), nrow=2))
+  )
+)
 sim %<>% update_sim(keep_errors=FALSE)
+print(sim$errors)
 ```
+
+Since the simulation script itself cannot be changed after a simulation has been run, this option is useful when the error can be fixed by correcting a level value (as above) or a function or object that is used by the script (the latter does not apply to simulations updated on a cluster computing system; see the [Parallelization](parallelization.html#updating-a-simulation-on-a-ccs) documentation). Note that replicates that ran successfully are not rerun, and so their results will not reflect the changes.
 
 The workflow demonstrated above can be useful to pinpoint errors, but it has two main drawbacks. First, it is undesirable to run a time-consuming simulation involving hundreds or thousands of replicates, only to find at the end that every replicate failed because of a typo. It may therefore useful to stop an entire simulation after a single error has occurred. Second, it can sometimes be difficult to determine exactly what caused an error without making use of more advanced debugging tools. For both of these situations, **SimEngine** includes the following configuration option:
 

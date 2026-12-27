@@ -194,6 +194,7 @@ update_sim_uid_grid <- function(sim) {
 
     # Mark removed sim_uids as active=F
     sim_uid_grid <- sim$internals$sim_uid_grid
+    was_inactive <- !sim_uid_grid$active
     sim_uid_grid <- dplyr::left_join(
       sim_uid_grid[,-which(names(sim_uid_grid)=="active")],
       sim_uid_grid_new,
@@ -202,6 +203,17 @@ update_sim_uid_grid <- function(sim) {
     inds <- which(is.na(sim_uid_grid$active))
     sim_uid_grid$active[inds] <- F
     sim_uid_grid$to_run[inds] <- F
+
+    # Sim_uids that were previously removed and have now been added back must be
+    #     run, unless their results/errors still exist (i.e., they were removed
+    #     and added back without calling update_sim() in between)
+    uids_done <- c(
+      if (is.data.frame(sim$results)) { sim$results$sim_uid },
+      if (is.data.frame(sim$errors)) { sim$errors$sim_uid }
+    )
+    sim_uid_grid$to_run[
+      was_inactive & sim_uid_grid$active & !(sim_uid_grid$sim_uid %in% uids_done)
+    ] <- T
 
     # Remove old batch_id and core_id columns
     sim_uid_grid$batch_id <- NULL
@@ -348,12 +360,14 @@ combine_original_with_update <- function(
   }
 
   # If there was nothing to combine (e.g. sim$results/errors/warnings were reset
-  #     to NULL when running on a cluster), set the character placeholders
-  if (is.null(sim$results)) {
+  #     to NULL when running on a cluster, or all rows were removed), set the
+  #     character placeholders
+  is_empty <- function(x) { is.null(x) || (is.data.frame(x) && nrow(x)==0) }
+  if (is_empty(sim$results)) {
     sim$results <- "Errors detected in 100% of simulation replicates"
   }
-  if (is.null(sim$errors)) { sim$errors <- "No errors" }
-  if (is.null(sim$warnings)) { sim$warnings <- "No warnings" }
+  if (is_empty(sim$errors)) { sim$errors <- "No errors" }
+  if (is_empty(sim$warnings)) { sim$warnings <- "No warnings" }
 
   return(sim)
 
@@ -474,6 +488,44 @@ delete_inactive_rwe <- function(sim) {
       sim$results_complex[[paste0("sim_uid_",sim_uid)]] <- NULL
     }
   }
+
+  return(sim)
+
+}
+
+
+
+#' Mark replicates that had errors to be run again
+#'
+#' @description Used by update_sim() and update_sim_on_cluster() if
+#'     keep_errors=FALSE. The errors and warnings corresponding to these
+#'     replicates are removed, since they will be replaced when the replicates
+#'     are run again.
+#' @param sim A simulation object of class \code{sim_obj}, usually created by
+#'     \code{\link{new_sim}}
+#' @return The simulation object, with sim_uid_grid updated and old errors and
+#'     associated warnings removed
+#' @noRd
+rerun_errors <- function(sim) {
+
+  if (!is.data.frame(sim$errors)) { return(sim) }
+
+  grid <- sim$internals$sim_uid_grid
+  uids <- intersect(sim$errors$sim_uid, grid$sim_uid[grid$active])
+  if (length(uids)==0) { return(sim) }
+
+  # Remove old errors/warnings
+  sim$errors <- sim$errors[!(sim$errors$sim_uid %in% uids),]
+  if (nrow(sim$errors)==0) { sim$errors <- "No errors" }
+  if (is.data.frame(sim$warnings)) {
+    sim$warnings <- sim$warnings[!(sim$warnings$sim_uid %in% uids),]
+    if (nrow(sim$warnings)==0) { sim$warnings <- "No warnings" }
+  }
+
+  # Mark replicates to be run and reassign them to cores
+  sim$internals$sim_uid_grid$to_run[grid$sim_uid %in% uids] <- T
+  sim$internals$sim_uid_grid <- update_sim_uid_grid(sim)
+  sim$vars$num_sim_total <- num_sim_total(sim)
 
   return(sim)
 

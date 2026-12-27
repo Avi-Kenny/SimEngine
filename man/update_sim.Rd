@@ -13,7 +13,9 @@ function}
 
 \item{keep_errors}{logical (\code{TRUE} by default); if \code{TRUE}, do not
 try to re-run simulation reps that results in errors previously; if
-\code{FALSE}, attempt to run those reps again}
+\code{FALSE}, attempt to run those reps again. This has no effect when
+running on a cluster computing system; use the \code{keep_errors}
+argument of \code{\link{update_sim_on_cluster}} instead.}
 }
 \value{
 The original simulation object with additional simulation replicates
