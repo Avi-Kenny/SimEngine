@@ -31,7 +31,10 @@ update_sim(sim, keep_errors = T)
 
   logical (`TRUE` by default); if `TRUE`, do not try to re-run
   simulation reps that results in errors previously; if `FALSE`, attempt
-  to run those reps again
+  to run those reps again. When running on a cluster computing system,
+  use the `keep_errors` argument of
+  [`update_sim_on_cluster`](https://avi-kenny.github.io/SimEngine/reference/update_sim_on_cluster.md)
+  instead.
 
 ## Value
 

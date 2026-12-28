@@ -50,6 +50,53 @@ CRAN release: 2024-04-04
   [`set_script()`](https://avi-kenny.github.io/SimEngine/reference/set_script.md)
   is called are available in all modes. See
   <https://github.com/Avi-Kenny/SimEngine/issues/99>.
+- Expanded the documentation on updating and subsetting simulations,
+  both locally (Advanced functionality vignette) and on a cluster
+  (Parallelization vignette). See
+  <https://github.com/Avi-Kenny/SimEngine/issues/88>.
+- Fixed the `keep_errors=FALSE` option of
+  [`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md)
+  and
+  [`update_sim_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/update_sim_on_cluster.md),
+  which previously had no effect; replicates that had errors are now
+  rerun.
+- Fixed a bug in which level values or replicates that were removed and
+  later added back (via
+  [`set_levels()`](https://avi-kenny.github.io/SimEngine/reference/set_levels.md)
+  or
+  [`set_config()`](https://avi-kenny.github.io/SimEngine/reference/set_config.md))
+  were never run, both before and after the initial call to
+  [`run()`](https://avi-kenny.github.io/SimEngine/reference/run.md).
+- Simulations now behave more consistently when run serially, in
+  parallel locally, and on a cluster:
+  - Results, errors, and warnings are always sorted by `level_id` and
+    `rep_id`, including after an update.
+  - When running in parallel locally, packages attached in the current
+    session, options set via
+    [`options()`](https://rdrr.io/r/base/options.html), and S4 methods
+    are now available to the simulation script.
+  - On a cluster, objects created or changed after
+    [`set_script()`](https://avi-kenny.github.io/SimEngine/reference/set_script.md)
+    is called are now available to the simulation script, and
+    [`update_sim_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/update_sim_on_cluster.md)
+    uses the current versions of functions and objects, rather than
+    those stored when the simulation was first run.
+  - A simulation object that is loaded from a file, or created before
+    another simulation object, can now be run or updated correctly if it
+    is run in parallel or uses
+    [`batch()`](https://avi-kenny.github.io/SimEngine/reference/batch.md)
+    or
+    [`use_method()`](https://avi-kenny.github.io/SimEngine/reference/use_method.md).
+    Packages specified via
+    [`set_config()`](https://avi-kenny.github.io/SimEngine/reference/set_config.md)
+    are loaded if needed.
+  - If an update removes all replicates that had errors, `sim$errors`
+    and the run state are now updated accordingly when running locally.
+  - Specifying `keep_errors=FALSE` in a call to
+    [`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md)
+    on a cluster (rather than in
+    [`update_sim_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/update_sim_on_cluster.md))
+    now results in an error.
 
 ## SimEngine 1.3.0
 

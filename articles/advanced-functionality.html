@@ -189,13 +189,13 @@ directly via <code>sim$results</code> or using the
 <code><a href="../reference/summarize.html">summarize()</a></code> function, as usual:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">results</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   sim_uid level_id rep_id    n     runtime beta0_hat  beta1_hat</span></span>
-<span><span class="co">#&gt; 1       1        1      1   10 0.003158331  4.357518 -0.8661117</span></span>
-<span><span class="co">#&gt; 2       4        1      2   10 0.001083612  1.796235  3.7833815</span></span>
-<span><span class="co">#&gt; 3       2        2      1  100 0.003889084  2.648096  2.2148375</span></span>
-<span><span class="co">#&gt; 4       5        2      2  100 0.001088381  3.095621  1.7386195</span></span>
-<span><span class="co">#&gt; 5       3        3      1 1000 0.001540422  3.076829  1.9557942</span></span>
-<span><span class="co">#&gt; 6       6        3      2 1000 0.004563808  2.964774  2.0288481</span></span></code></pre></div>
+<span><span class="co">#&gt;   sim_uid level_id rep_id    n      runtime beta0_hat  beta1_hat</span></span>
+<span><span class="co">#&gt; 1       1        1      1   10 0.0026528835  4.357518 -0.8661117</span></span>
+<span><span class="co">#&gt; 2       4        1      2   10 0.0009036064  1.796235  3.7833815</span></span>
+<span><span class="co">#&gt; 3       2        2      1  100 0.0035302639  2.648096  2.2148375</span></span>
+<span><span class="co">#&gt; 4       5        2      2  100 0.0008730888  3.095621  1.7386195</span></span>
+<span><span class="co">#&gt; 5       3        3      1 1000 0.0012164116  3.076829  1.9557942</span></span>
+<span><span class="co">#&gt; 6       6        3      2 1000 0.0009930134  2.964774  2.0288481</span></span></code></pre></div>
 <p>To examine the complex return data, we can use the function
 <code><a href="../reference/get_complex.html">get_complex()</a></code>, as illustrated below:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
@@ -415,6 +415,150 @@ updates that only entail removing simulation replicates.</li>
 </ul>
 </div>
 <div class="section level2">
+<h2 id="updating-a-simulation">Updating a simulation<a class="anchor" aria-label="anchor" href="#updating-a-simulation"></a>
+</h2>
+<p>After a simulation has been run, it can be modified using
+<code><a href="../reference/update_sim.html">update_sim()</a></code>, without repeating any of the work that has
+already been done. This is useful for adding simulation replicates
+(e.g., to reduce Monte Carlo error), adding new level values, or
+“subsetting” a simulation by removing level values or replicates. In all
+cases, the process has two steps. First, use <code><a href="../reference/set_levels.html">set_levels()</a></code>
+and/or <code><a href="../reference/set_config.html">set_config()</a></code> to describe what the simulation should
+look like <em>after</em> the update. Second, call
+<code><a href="../reference/update_sim.html">update_sim()</a></code>, which compares this to what has already been
+run, runs whatever is missing, and removes whatever is no longer needed.
+To illustrate, we start by running the following simulation, which has
+four scenarios and ten replicates per scenario:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/new_sim.html">new_sim</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">create_data</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span>, <span class="va">mu</span><span class="op">)</span> <span class="op">{</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span>n<span class="op">=</span><span class="va">n</span>, mean<span class="op">=</span><span class="va">mu</span><span class="op">)</span> <span class="op">}</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span>n<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>,<span class="fl">100</span><span class="op">)</span>, mu<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>,<span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_config.html">set_config</a></span><span class="op">(</span>num_sim<span class="op">=</span><span class="fl">10</span><span class="op">)</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_script.html">set_script</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu">create_data</span><span class="op">(</span>n<span class="op">=</span><span class="va">L</span><span class="op">$</span><span class="va">n</span>, mu<span class="op">=</span><span class="va">L</span><span class="op">$</span><span class="va">mu</span><span class="op">)</span></span>
+<span>  <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"mu_hat"</span><span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">dat</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/run.html">run</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   |                                                |                                        |   0%  |                                                |#                                       |   2%  |                                                |##                                      |   5%  |                                                |###                                     |   8%  |                                                |####                                    |  10%  |                                                |#####                                   |  12%  |                                                |######                                  |  15%  |                                                |#######                                 |  18%  |                                                |########                                |  20%  |                                                |#########                               |  22%  |                                                |##########                              |  25%  |                                                |###########                             |  28%  |                                                |############                            |  30%  |                                                |#############                           |  32%  |                                                |##############                          |  35%  |                                                |###############                         |  38%  |                                                |################                        |  40%  |                                                |#################                       |  42%  |                                                |##################                      |  45%  |                                                |###################                     |  48%  |                                                |####################                    |  50%  |                                                |#####################                   |  52%  |                                                |######################                  |  55%  |                                                |#######################                 |  58%  |                                                |########################                |  60%  |                                                |#########################               |  62%  |                                                |##########################              |  65%  |                                                |###########################             |  68%  |                                                |############################            |  70%  |                                                |#############################           |  72%  |                                                |##############################          |  75%  |                                                |###############################         |  78%  |                                                |################################        |  80%  |                                                |#################################       |  82%  |                                                |##################################      |  85%  |                                                |###################################     |  88%  |                                                |####################################    |  90%  |                                                |#####################################   |  92%  |                                                |######################################  |  95%  |                                                |####################################### |  98%  |                                                |########################################| 100%</span></span>
+<span><span class="co">#&gt; Done. No errors or warnings detected.</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="../reference/summarize.html">summarize</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>stat<span class="op">=</span><span class="st">"mean"</span>, x<span class="op">=</span><span class="st">"mu_hat"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   level_id   n mu n_reps mean_mu_hat</span></span>
+<span><span class="co">#&gt; 1        1  10  3     10    3.084461</span></span>
+<span><span class="co">#&gt; 2        2 100  3     10    2.964506</span></span>
+<span><span class="co">#&gt; 3        3  10  5     10    4.974759</span></span>
+<span><span class="co">#&gt; 4        4 100  5     10    4.964711</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="adding-replicates-and-level-values">Adding replicates and level values<a class="anchor" aria-label="anchor" href="#adding-replicates-and-level-values"></a>
+</h3>
+<p>Below, we increase the number of replicates per scenario from 10 to
+20 and add the level value <code>n=1000</code>. Note that
+<code>num_sim</code> is the new <em>total</em> number of replicates per
+scenario, not the number to add. Similarly, <code><a href="../reference/set_levels.html">set_levels()</a></code>
+must be given the complete set of level values, including the existing
+ones that should be kept. Before calling <code><a href="../reference/update_sim.html">update_sim()</a></code>, we
+can use <code><a href="../reference/vars.html">vars()</a></code> to check how many new replicates will be
+run; in this case, there are 10 for each of the four existing scenarios
+and 20 for each of the two new scenarios.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span>n<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>,<span class="fl">100</span>,<span class="fl">1000</span><span class="op">)</span>, mu<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>,<span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_config.html">set_config</a></span><span class="op">(</span>num_sim<span class="op">=</span><span class="fl">20</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/vars.html">vars</a></span><span class="op">(</span><span class="va">sim</span>, <span class="st">"num_sim_total"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 80</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/update_sim.html">update_sim</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   |                                                |                                        |   0%  |                                                |                                        |   1%  |                                                |#                                       |   2%  |                                                |##                                      |   4%  |                                                |##                                      |   5%  |                                                |##                                      |   6%  |                                                |###                                     |   8%  |                                                |####                                    |   9%  |                                                |####                                    |  10%  |                                                |####                                    |  11%  |                                                |#####                                   |  12%  |                                                |######                                  |  14%  |                                                |######                                  |  15%  |                                                |######                                  |  16%  |                                                |#######                                 |  18%  |                                                |########                                |  19%  |                                                |########                                |  20%  |                                                |########                                |  21%  |                                                |#########                               |  22%  |                                                |##########                              |  24%  |                                                |##########                              |  25%  |                                                |##########                              |  26%  |                                                |###########                             |  28%  |                                                |############                            |  29%  |                                                |############                            |  30%  |                                                |############                            |  31%  |                                                |#############                           |  32%  |                                                |##############                          |  34%  |                                                |##############                          |  35%  |                                                |##############                          |  36%  |                                                |###############                         |  38%  |                                                |################                        |  39%  |                                                |################                        |  40%  |                                                |################                        |  41%  |                                                |#################                       |  42%  |                                                |##################                      |  44%  |                                                |##################                      |  45%  |                                                |##################                      |  46%  |                                                |###################                     |  48%  |                                                |####################                    |  49%  |                                                |####################                    |  50%  |                                                |####################                    |  51%  |                                                |#####################                   |  52%  |                                                |######################                  |  54%  |                                                |######################                  |  55%  |                                                |######################                  |  56%  |                                                |#######################                 |  58%  |                                                |########################                |  59%  |                                                |########################                |  60%  |                                                |########################                |  61%  |                                                |#########################               |  62%  |                                                |##########################              |  64%  |                                                |##########################              |  65%  |                                                |##########################              |  66%  |                                                |###########################             |  68%  |                                                |############################            |  69%  |                                                |############################            |  70%  |                                                |############################            |  71%  |                                                |#############################           |  72%  |                                                |##############################          |  74%  |                                                |##############################          |  75%  |                                                |##############################          |  76%  |                                                |###############################         |  78%  |                                                |################################        |  79%  |                                                |################################        |  80%  |                                                |################################        |  81%  |                                                |#################################       |  82%  |                                                |##################################      |  84%  |                                                |##################################      |  85%  |                                                |##################################      |  86%  |                                                |###################################     |  88%  |                                                |####################################    |  89%  |                                                |####################################    |  90%  |                                                |####################################    |  91%  |                                                |#####################################   |  92%  |                                                |######################################  |  94%  |                                                |######################################  |  95%  |                                                |######################################  |  96%  |                                                |####################################### |  98%  |                                                |########################################|  99%  |                                                |########################################| 100%</span></span>
+<span><span class="co">#&gt; Done. No errors or warnings detected.</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="../reference/summarize.html">summarize</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>stat<span class="op">=</span><span class="st">"mean"</span>, x<span class="op">=</span><span class="st">"mu_hat"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   level_id    n mu n_reps mean_mu_hat</span></span>
+<span><span class="co">#&gt; 1        1   10  3     20    3.027449</span></span>
+<span><span class="co">#&gt; 2        2  100  3     20    2.993056</span></span>
+<span><span class="co">#&gt; 3        3   10  5     20    5.105643</span></span>
+<span><span class="co">#&gt; 4        4  100  5     20    4.993801</span></span>
+<span><span class="co">#&gt; 5        5 1000  3     20    2.995330</span></span>
+<span><span class="co">#&gt; 6        6 1000  5     20    4.988765</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="subsetting-a-simulation">Subsetting a simulation<a class="anchor" aria-label="anchor" href="#subsetting-a-simulation"></a>
+</h3>
+<p>A simulation can also be subsetted by removing level values,
+replicates, or both. To do so, leave the unwanted values out of the call
+to <code><a href="../reference/set_levels.html">set_levels()</a></code> and/or set <code>num_sim</code> to a
+smaller number. Results, errors, warnings, and complex return data
+corresponding to the removed replicates are deleted when
+<code><a href="../reference/update_sim.html">update_sim()</a></code> is called. If the number of replicates is
+reduced, the replicates with the highest <code>rep_id</code> values are
+removed. Below, we remove the level value <code>n=10</code> and keep the
+first 15 replicates of each remaining scenario:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sim_subset</span> <span class="op">&lt;-</span> <span class="va">sim</span></span>
+<span><span class="va">sim_subset</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span>n<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>,<span class="fl">1000</span><span class="op">)</span>, mu<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>,<span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">sim_subset</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_config.html">set_config</a></span><span class="op">(</span>num_sim<span class="op">=</span><span class="fl">15</span><span class="op">)</span></span>
+<span><span class="va">sim_subset</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/update_sim.html">update_sim</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">sim_subset</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="../reference/summarize.html">summarize</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>stat<span class="op">=</span><span class="st">"mean"</span>, x<span class="op">=</span><span class="st">"mu_hat"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   level_id    n mu n_reps mean_mu_hat</span></span>
+<span><span class="co">#&gt; 1        2  100  3     15    2.977792</span></span>
+<span><span class="co">#&gt; 2        4  100  5     15    4.988950</span></span>
+<span><span class="co">#&gt; 3        5 1000  3     15    2.998109</span></span>
+<span><span class="co">#&gt; 4        6 1000  5     15    4.992742</span></span></code></pre></div>
+<p>To remove specific scenarios (i.e., combinations of level values),
+rather than all scenarios involving a particular level value, use the
+<code>.keep</code> option of <code><a href="../reference/set_levels.html">set_levels()</a></code>, as described <a href="#complex-simulation-levels">above</a>:</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">levels_grid</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   level_id    n mu</span></span>
+<span><span class="co">#&gt; 1        1   10  3</span></span>
+<span><span class="co">#&gt; 2        2  100  3</span></span>
+<span><span class="co">#&gt; 3        5 1000  3</span></span>
+<span><span class="co">#&gt; 4        3   10  5</span></span>
+<span><span class="co">#&gt; 5        4  100  5</span></span>
+<span><span class="co">#&gt; 6        6 1000  5</span></span>
+<span><span class="va">sim_subset</span> <span class="op">&lt;-</span> <span class="va">sim</span></span>
+<span><span class="va">sim_subset</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span>.keep<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>,<span class="fl">2</span>,<span class="fl">4</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">sim_subset</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/update_sim.html">update_sim</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">sim_subset</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="../reference/summarize.html">summarize</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>stat<span class="op">=</span><span class="st">"mean"</span>, x<span class="op">=</span><span class="st">"mu_hat"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   level_id   n mu n_reps mean_mu_hat</span></span>
+<span><span class="co">#&gt; 1        1  10  3     20    3.027449</span></span>
+<span><span class="co">#&gt; 2        2 100  3     20    2.993056</span></span>
+<span><span class="co">#&gt; 3        4 100  5     20    4.993801</span></span></code></pre></div>
+<p>Once <code><a href="../reference/update_sim.html">update_sim()</a></code> has been called, the results of
+removed replicates cannot be recovered without running those replicates
+again. If level values or replicates are removed and later added back,
+the corresponding replicates will be rerun (using the same seeds as
+before) the next time <code><a href="../reference/update_sim.html">update_sim()</a></code> is called. To avoid
+having to do this, we recommend subsetting a copy of the simulation
+object, as was done above with <code>sim_subset</code>.</p>
+<p>Additions and removals can be combined in a single update; for
+example, one level value can be replaced with another by calling
+<code><a href="../reference/set_levels.html">set_levels()</a></code> once.</p>
+</div>
+<div class="section level3">
+<h3 id="notes-on-updating">Notes on updating<a class="anchor" aria-label="anchor" href="#notes-on-updating"></a>
+</h3>
+<ul>
+<li>Only the <em>values</em> of existing level variables can be changed;
+it is not possible to add or remove level variables themselves. If you
+might want to vary something later on, include it as a level variable
+with a single value when the simulation is first run.</li>
+<li>The simulation script cannot be changed once a simulation has been
+run.</li>
+<li>If the simulation script uses the <code><a href="../reference/batch.html">batch()</a></code> function,
+replicates can be removed but not added or rerun.</li>
+<li>By default, replicates that resulted in errors are not run again. To
+rerun them, use <code>update_sim(keep_errors=FALSE)</code>; see <a href="#debugging-and-errorwarning-handling">Debugging and error/warning
+handling</a>.</li>
+<li>Replicates that have already been run successfully are not affected
+by an update. However, a simulation that is run and then updated will
+not necessarily give the same results as one in which all replicates are
+run at once, even if the same seed is used, since the seed of each
+replicate depends on the order in which replicates were added. To
+reproduce the results of an updated simulation, repeat the same sequence
+of runs and updates.</li>
+<li>After an update, <code>vars(sim, "total_runtime")</code> equals the
+combined runtime of the original run and all updates.</li>
+</ul>
+<p>To update a simulation on a cluster computing system, see the <a href="parallelization.html">Parallelization</a> documentation.</p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="random-number-generator-seeds">Random number generator seeds<a class="anchor" aria-label="anchor" href="#random-number-generator-seeds"></a>
 </h2>
 <p>In statistical research, it is desirable to be able to reproduce the
@@ -436,13 +580,13 @@ are being run in parallel locally or on a cluster computing system. In
 different seed for each simulation replicate. The
 <code><a href="../reference/set_config.html">set_config()</a></code> function is used to set or change this global
 seed:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_config.html">set_config</a></span><span class="op">(</span>seed<span class="op">=</span><span class="fl">123</span><span class="op">)</span></span></code></pre></div>
 <p>If a seed is not set using <code><a href="../reference/set_config.html">set_config()</a></code>,
 <strong>SimEngine</strong> will set a random seed automatically so that
 the results can be replicated if desired. To view this seed, we use the
 <code><a href="../reference/vars.html">vars()</a></code> function:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/new_sim.html">new_sim</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="../reference/vars.html">vars</a></span><span class="op">(</span><span class="va">sim</span>, <span class="st">"seed"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 287577520</span></span></code></pre></div>
@@ -458,7 +602,7 @@ errors are logged and stored in a dataframe along with information about
 the simulation replicates that resulted in those errors. Examining this
 dataframe by typing <code>print(sim$errors)</code> can sometimes help to
 quickly pinpoint the issue. This is demonstrated below:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/new_sim.html">new_sim</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_config.html">set_config</a></span><span class="op">(</span>num_sim<span class="op">=</span><span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span></span>
@@ -478,8 +622,8 @@ quickly pinpoint the issue. This is demonstrated below:</p>
 <span><span class="co">#&gt; Done. Errors detected in 25% of simulation replicates. Warnings detected in 0% of simulation replicates.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">errors</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   sim_uid level_id rep_id Sigma      runtime                          message</span></span>
-<span><span class="co">#&gt; 1       5        3      1    s2 0.0003397465 'Sigma' is not positive definite</span></span>
-<span><span class="co">#&gt; 2       6        3      2    s2 0.0003101826 'Sigma' is not positive definite</span></span>
+<span><span class="co">#&gt; 1       5        3      1    s2 0.0003004074 'Sigma' is not positive definite</span></span>
+<span><span class="co">#&gt; 2       6        3      2    s2 0.0002679825 'Sigma' is not positive definite</span></span>
 <span><span class="co">#&gt;                                                      call</span></span>
 <span><span class="co">#&gt; 1 MASS::mvrnorm(n = 1, mu = c(0, 0), Sigma = L$Sigma$mtx)</span></span>
 <span><span class="co">#&gt; 2 MASS::mvrnorm(n = 1, mu = c(0, 0), Sigma = L$Sigma$mtx)</span></span></code></pre></div>
@@ -489,10 +633,29 @@ uses an invalid (not positive definite) covariance matrix. Similarly, if
 a simulation involves replicates that throw warnings, all warnings are
 logged and stored in the dataframe <code>sim$warnings</code>. If an
 error occurs for a subset of simulation replicates and that error is
-fixed, it is possible to rerun the replicates that had errors, as
-follows:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/update_sim.html">update_sim</a></span><span class="op">(</span>keep_errors<span class="op">=</span><span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+fixed, it is possible to rerun only the replicates that had errors,
+using the <code>keep_errors=FALSE</code> option of
+<code><a href="../reference/update_sim.html">update_sim()</a></code>. Below, we correct the invalid covariance
+matrix and then rerun the two replicates that failed:</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span></span>
+<span>  Sigma <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    s1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>mtx<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>,<span class="fl">1</span>,<span class="fl">1</span>,<span class="fl">2</span><span class="op">)</span>, nrow<span class="op">=</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    s3 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>mtx<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>,<span class="fl">3</span>,<span class="fl">3</span>,<span class="fl">9</span><span class="op">)</span>, nrow<span class="op">=</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    s2 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>mtx<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>,<span class="fl">1</span>,<span class="fl">1</span>,<span class="fl">2</span><span class="op">)</span>, nrow<span class="op">=</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    s4 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>mtx<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span>,<span class="fl">2</span>,<span class="fl">2</span>,<span class="fl">6</span><span class="op">)</span>, nrow<span class="op">=</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/update_sim.html">update_sim</a></span><span class="op">(</span>keep_errors<span class="op">=</span><span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   |                                                |                                        |   0%  |                                                |####################                    |  50%  |                                                |########################################| 100%</span></span>
+<span><span class="co">#&gt; Done. No errors or warnings detected.</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">errors</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "No errors"</span></span></code></pre></div>
+<p>Since the simulation script itself cannot be changed after a
+simulation has been run, this option is useful when the error can be
+fixed by correcting a level value (as above) or a function or object
+that is used by the script. Note that replicates that ran successfully
+are not rerun, and so their results will not reflect the changes.</p>
 <p>The workflow demonstrated above can be useful to pinpoint errors, but
 it has two main drawbacks. First, it is undesirable to run a
 time-consuming simulation involving hundreds or thousands of replicates,
@@ -503,7 +666,7 @@ exactly what caused an error without making use of more advanced
 debugging tools. For both of these situations,
 <strong>SimEngine</strong> includes the following configuration
 option:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_config.html">set_config</a></span><span class="op">(</span>stop_at_error<span class="op">=</span><span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>Setting <code>stop_at_error=TRUE</code> will stop the simulation when
 it encounters any error. Furthermore, the error will be thrown by R in
@@ -535,7 +698,7 @@ the option <code>mc_se</code> is set to <code>TRUE</code>, estimates of
 Monte Carlo standard error will be included in the summary data frame,
 along with associated 95% confidence intervals based on a normal
 approximation.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/new_sim.html">new_sim</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">create_data</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="op">{</span> <span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="va">n</span>, lambda<span class="op">=</span><span class="fl">5</span><span class="op">)</span> <span class="op">}</span></span>
 <span><span class="va">est_mean</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">dat</span><span class="op">)</span> <span class="op">{</span></span>

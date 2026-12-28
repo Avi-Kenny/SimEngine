@@ -137,13 +137,13 @@ function, as usual:
 ``` r
 
 head(sim$results)
-#>   sim_uid level_id rep_id    n     runtime beta0_hat  beta1_hat
-#> 1       1        1      1   10 0.003158331  4.357518 -0.8661117
-#> 2       4        1      2   10 0.001083612  1.796235  3.7833815
-#> 3       2        2      1  100 0.003889084  2.648096  2.2148375
-#> 4       5        2      2  100 0.001088381  3.095621  1.7386195
-#> 5       3        3      1 1000 0.001540422  3.076829  1.9557942
-#> 6       6        3      2 1000 0.004563808  2.964774  2.0288481
+#>   sim_uid level_id rep_id    n      runtime beta0_hat  beta1_hat
+#> 1       1        1      1   10 0.0026528835  4.357518 -0.8661117
+#> 2       4        1      2   10 0.0009036064  1.796235  3.7833815
+#> 3       2        2      1  100 0.0035302639  2.648096  2.2148375
+#> 4       5        2      2  100 0.0008730888  3.095621  1.7386195
+#> 5       3        3      1 1000 0.0012164116  3.076829  1.9557942
+#> 6       6        3      2 1000 0.0009930134  2.964774  2.0288481
 ```
 
 To examine the complex return data, we can use the function
@@ -408,6 +408,178 @@ function:
   functions, with the exception of updates that only entail removing
   simulation replicates.
 
+## Updating a simulation
+
+After a simulation has been run, it can be modified using
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md),
+without repeating any of the work that has already been done. This is
+useful for adding simulation replicates (e.g., to reduce Monte Carlo
+error), adding new level values, or “subsetting” a simulation by
+removing level values or replicates. In all cases, the process has two
+steps. First, use
+[`set_levels()`](https://avi-kenny.github.io/SimEngine/reference/set_levels.md)
+and/or
+[`set_config()`](https://avi-kenny.github.io/SimEngine/reference/set_config.md)
+to describe what the simulation should look like *after* the update.
+Second, call
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md),
+which compares this to what has already been run, runs whatever is
+missing, and removes whatever is no longer needed. To illustrate, we
+start by running the following simulation, which has four scenarios and
+ten replicates per scenario:
+
+``` r
+
+sim <- new_sim()
+create_data <- function(n, mu) { rnorm(n=n, mean=mu) }
+sim %<>% set_levels(n=c(10,100), mu=c(3,5))
+sim %<>% set_config(num_sim=10)
+sim %<>% set_script(function() {
+  dat <- create_data(n=L$n, mu=L$mu)
+  return(list("mu_hat"=mean(dat)))
+})
+sim %<>% run()
+#>   |                                                |                                        |   0%  |                                                |#                                       |   2%  |                                                |##                                      |   5%  |                                                |###                                     |   8%  |                                                |####                                    |  10%  |                                                |#####                                   |  12%  |                                                |######                                  |  15%  |                                                |#######                                 |  18%  |                                                |########                                |  20%  |                                                |#########                               |  22%  |                                                |##########                              |  25%  |                                                |###########                             |  28%  |                                                |############                            |  30%  |                                                |#############                           |  32%  |                                                |##############                          |  35%  |                                                |###############                         |  38%  |                                                |################                        |  40%  |                                                |#################                       |  42%  |                                                |##################                      |  45%  |                                                |###################                     |  48%  |                                                |####################                    |  50%  |                                                |#####################                   |  52%  |                                                |######################                  |  55%  |                                                |#######################                 |  58%  |                                                |########################                |  60%  |                                                |#########################               |  62%  |                                                |##########################              |  65%  |                                                |###########################             |  68%  |                                                |############################            |  70%  |                                                |#############################           |  72%  |                                                |##############################          |  75%  |                                                |###############################         |  78%  |                                                |################################        |  80%  |                                                |#################################       |  82%  |                                                |##################################      |  85%  |                                                |###################################     |  88%  |                                                |####################################    |  90%  |                                                |#####################################   |  92%  |                                                |######################################  |  95%  |                                                |####################################### |  98%  |                                                |########################################| 100%
+#> Done. No errors or warnings detected.
+sim %>% summarize(list(stat="mean", x="mu_hat"))
+#>   level_id   n mu n_reps mean_mu_hat
+#> 1        1  10  3     10    3.084461
+#> 2        2 100  3     10    2.964506
+#> 3        3  10  5     10    4.974759
+#> 4        4 100  5     10    4.964711
+```
+
+### Adding replicates and level values
+
+Below, we increase the number of replicates per scenario from 10 to 20
+and add the level value `n=1000`. Note that `num_sim` is the new *total*
+number of replicates per scenario, not the number to add. Similarly,
+[`set_levels()`](https://avi-kenny.github.io/SimEngine/reference/set_levels.md)
+must be given the complete set of level values, including the existing
+ones that should be kept. Before calling
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md),
+we can use
+[`vars()`](https://avi-kenny.github.io/SimEngine/reference/vars.md) to
+check how many new replicates will be run; in this case, there are 10
+for each of the four existing scenarios and 20 for each of the two new
+scenarios.
+
+``` r
+
+sim %<>% set_levels(n=c(10,100,1000), mu=c(3,5))
+sim %<>% set_config(num_sim=20)
+vars(sim, "num_sim_total")
+#> [1] 80
+sim %<>% update_sim()
+#>   |                                                |                                        |   0%  |                                                |                                        |   1%  |                                                |#                                       |   2%  |                                                |##                                      |   4%  |                                                |##                                      |   5%  |                                                |##                                      |   6%  |                                                |###                                     |   8%  |                                                |####                                    |   9%  |                                                |####                                    |  10%  |                                                |####                                    |  11%  |                                                |#####                                   |  12%  |                                                |######                                  |  14%  |                                                |######                                  |  15%  |                                                |######                                  |  16%  |                                                |#######                                 |  18%  |                                                |########                                |  19%  |                                                |########                                |  20%  |                                                |########                                |  21%  |                                                |#########                               |  22%  |                                                |##########                              |  24%  |                                                |##########                              |  25%  |                                                |##########                              |  26%  |                                                |###########                             |  28%  |                                                |############                            |  29%  |                                                |############                            |  30%  |                                                |############                            |  31%  |                                                |#############                           |  32%  |                                                |##############                          |  34%  |                                                |##############                          |  35%  |                                                |##############                          |  36%  |                                                |###############                         |  38%  |                                                |################                        |  39%  |                                                |################                        |  40%  |                                                |################                        |  41%  |                                                |#################                       |  42%  |                                                |##################                      |  44%  |                                                |##################                      |  45%  |                                                |##################                      |  46%  |                                                |###################                     |  48%  |                                                |####################                    |  49%  |                                                |####################                    |  50%  |                                                |####################                    |  51%  |                                                |#####################                   |  52%  |                                                |######################                  |  54%  |                                                |######################                  |  55%  |                                                |######################                  |  56%  |                                                |#######################                 |  58%  |                                                |########################                |  59%  |                                                |########################                |  60%  |                                                |########################                |  61%  |                                                |#########################               |  62%  |                                                |##########################              |  64%  |                                                |##########################              |  65%  |                                                |##########################              |  66%  |                                                |###########################             |  68%  |                                                |############################            |  69%  |                                                |############################            |  70%  |                                                |############################            |  71%  |                                                |#############################           |  72%  |                                                |##############################          |  74%  |                                                |##############################          |  75%  |                                                |##############################          |  76%  |                                                |###############################         |  78%  |                                                |################################        |  79%  |                                                |################################        |  80%  |                                                |################################        |  81%  |                                                |#################################       |  82%  |                                                |##################################      |  84%  |                                                |##################################      |  85%  |                                                |##################################      |  86%  |                                                |###################################     |  88%  |                                                |####################################    |  89%  |                                                |####################################    |  90%  |                                                |####################################    |  91%  |                                                |#####################################   |  92%  |                                                |######################################  |  94%  |                                                |######################################  |  95%  |                                                |######################################  |  96%  |                                                |####################################### |  98%  |                                                |########################################|  99%  |                                                |########################################| 100%
+#> Done. No errors or warnings detected.
+sim %>% summarize(list(stat="mean", x="mu_hat"))
+#>   level_id    n mu n_reps mean_mu_hat
+#> 1        1   10  3     20    3.027449
+#> 2        2  100  3     20    2.993056
+#> 3        3   10  5     20    5.105643
+#> 4        4  100  5     20    4.993801
+#> 5        5 1000  3     20    2.995330
+#> 6        6 1000  5     20    4.988765
+```
+
+### Subsetting a simulation
+
+A simulation can also be subsetted by removing level values, replicates,
+or both. To do so, leave the unwanted values out of the call to
+[`set_levels()`](https://avi-kenny.github.io/SimEngine/reference/set_levels.md)
+and/or set `num_sim` to a smaller number. Results, errors, warnings, and
+complex return data corresponding to the removed replicates are deleted
+when
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md)
+is called. If the number of replicates is reduced, the replicates with
+the highest `rep_id` values are removed. Below, we remove the level
+value `n=10` and keep the first 15 replicates of each remaining
+scenario:
+
+``` r
+
+sim_subset <- sim
+sim_subset %<>% set_levels(n=c(100,1000), mu=c(3,5))
+sim_subset %<>% set_config(num_sim=15)
+sim_subset %<>% update_sim()
+sim_subset %>% summarize(list(stat="mean", x="mu_hat"))
+#>   level_id    n mu n_reps mean_mu_hat
+#> 1        2  100  3     15    2.977792
+#> 2        4  100  5     15    4.988950
+#> 3        5 1000  3     15    2.998109
+#> 4        6 1000  5     15    4.992742
+```
+
+To remove specific scenarios (i.e., combinations of level values),
+rather than all scenarios involving a particular level value, use the
+`.keep` option of
+[`set_levels()`](https://avi-kenny.github.io/SimEngine/reference/set_levels.md),
+as described [above](#complex-simulation-levels):
+
+``` r
+
+print(sim$levels_grid)
+#>   level_id    n mu
+#> 1        1   10  3
+#> 2        2  100  3
+#> 3        5 1000  3
+#> 4        3   10  5
+#> 5        4  100  5
+#> 6        6 1000  5
+sim_subset <- sim
+sim_subset %<>% set_levels(.keep=c(1,2,4))
+sim_subset %<>% update_sim()
+sim_subset %>% summarize(list(stat="mean", x="mu_hat"))
+#>   level_id   n mu n_reps mean_mu_hat
+#> 1        1  10  3     20    3.027449
+#> 2        2 100  3     20    2.993056
+#> 3        4 100  5     20    4.993801
+```
+
+Once
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md)
+has been called, the results of removed replicates cannot be recovered
+without running those replicates again. If level values or replicates
+are removed and later added back, the corresponding replicates will be
+rerun (using the same seeds as before) the next time
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md)
+is called. To avoid having to do this, we recommend subsetting a copy of
+the simulation object, as was done above with `sim_subset`.
+
+Additions and removals can be combined in a single update; for example,
+one level value can be replaced with another by calling
+[`set_levels()`](https://avi-kenny.github.io/SimEngine/reference/set_levels.md)
+once.
+
+### Notes on updating
+
+- Only the *values* of existing level variables can be changed; it is
+  not possible to add or remove level variables themselves. If you might
+  want to vary something later on, include it as a level variable with a
+  single value when the simulation is first run.
+- The simulation script cannot be changed once a simulation has been
+  run.
+- If the simulation script uses the
+  [`batch()`](https://avi-kenny.github.io/SimEngine/reference/batch.md)
+  function, replicates can be removed but not added or rerun.
+- By default, replicates that resulted in errors are not run again. To
+  rerun them, use `update_sim(keep_errors=FALSE)`; see [Debugging and
+  error/warning handling](#debugging-and-errorwarning-handling).
+- Replicates that have already been run successfully are not affected by
+  an update. However, a simulation that is run and then updated will not
+  necessarily give the same results as one in which all replicates are
+  run at once, even if the same seed is used, since the seed of each
+  replicate depends on the order in which replicates were added. To
+  reproduce the results of an updated simulation, repeat the same
+  sequence of runs and updates.
+- After an update, `vars(sim, "total_runtime")` equals the combined
+  runtime of the original run and all updates.
+
+To update a simulation on a cluster computing system, see the
+[Parallelization](https://avi-kenny.github.io/SimEngine/articles/parallelization.md)
+documentation.
+
 ## Random number generator seeds
 
 In statistical research, it is desirable to be able to reproduce the
@@ -483,8 +655,8 @@ sim %<>% run()
 #> Done. Errors detected in 25% of simulation replicates. Warnings detected in 0% of simulation replicates.
 print(sim$errors)
 #>   sim_uid level_id rep_id Sigma      runtime                          message
-#> 1       5        3      1    s2 0.0003397465 'Sigma' is not positive definite
-#> 2       6        3      2    s2 0.0003101826 'Sigma' is not positive definite
+#> 1       5        3      1    s2 0.0003004074 'Sigma' is not positive definite
+#> 2       6        3      2    s2 0.0002679825 'Sigma' is not positive definite
 #>                                                      call
 #> 1 MASS::mvrnorm(n = 1, mu = c(0, 0), Sigma = L$Sigma$mtx)
 #> 2 MASS::mvrnorm(n = 1, mu = c(0, 0), Sigma = L$Sigma$mtx)
@@ -496,12 +668,34 @@ invalid (not positive definite) covariance matrix. Similarly, if a
 simulation involves replicates that throw warnings, all warnings are
 logged and stored in the dataframe `sim$warnings`. If an error occurs
 for a subset of simulation replicates and that error is fixed, it is
-possible to rerun the replicates that had errors, as follows:
+possible to rerun only the replicates that had errors, using the
+`keep_errors=FALSE` option of
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md).
+Below, we correct the invalid covariance matrix and then rerun the two
+replicates that failed:
 
 ``` r
 
+sim %<>% set_levels(
+  Sigma = list(
+    s1 = list(mtx=matrix(c(3,1,1,2), nrow=2)),
+    s3 = list(mtx=matrix(c(4,3,3,9), nrow=2)),
+    s2 = list(mtx=matrix(c(2,1,1,2), nrow=2)),
+    s4 = list(mtx=matrix(c(8,2,2,6), nrow=2))
+  )
+)
 sim %<>% update_sim(keep_errors=FALSE)
+#>   |                                                |                                        |   0%  |                                                |####################                    |  50%  |                                                |########################################| 100%
+#> Done. No errors or warnings detected.
+print(sim$errors)
+#> [1] "No errors"
 ```
+
+Since the simulation script itself cannot be changed after a simulation
+has been run, this option is useful when the error can be fixed by
+correcting a level value (as above) or a function or object that is used
+by the script. Note that replicates that ran successfully are not rerun,
+and so their results will not reflect the changes.
 
 The workflow demonstrated above can be useful to pinpoint errors, but it
 has two main drawbacks. First, it is undesirable to run a time-consuming

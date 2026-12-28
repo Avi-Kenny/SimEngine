@@ -165,6 +165,31 @@ used to manually specify the number of cores to use, as follows.</p>
 <code class="sourceCode R"><span><span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_config.html">set_config</a></span><span class="op">(</span>n_cores <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="consistency-between-modes">Consistency between modes<a class="anchor" aria-label="anchor" href="#consistency-between-modes"></a>
+</h2>
+<p><strong>SimEngine</strong> is designed so that a simulation will give
+the same results whether it is run serially, using local
+parallelization, or using cluster parallelization, provided that the
+same seed is used. In all cases, the simulation script has access to the
+objects that are visible from where <code><a href="../reference/new_sim.html">new_sim()</a></code> was called,
+as they exist when the simulation is run or updated (or, on a CCS, at
+the end of the <code>first</code> block). With local parallelization,
+packages that are attached in the current R session and options set via
+<code><a href="https://rdrr.io/r/base/options.html" class="external-link">options()</a></code> are also applied to the other cores. There are a
+few unavoidable differences to be aware of:</p>
+<ul>
+<li>Replicates that run on different cores cannot share information. A
+simulation script should not rely on changes that other replicates make
+to global objects (e.g., using <code>&lt;&lt;-</code>).</li>
+<li>Output printed by the simulation script (e.g., using
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>) is not displayed when using local
+parallelization.</li>
+<li>If <code>stop_at_error=TRUE</code>, a simulation that is run locally
+will stop with an error. On a CCS, tasks that have not started when an
+error occurs will be skipped, and results will not be compiled.</li>
+</ul>
+</div>
+<div class="section level2">
 <h2 id="cluster-parallelization">Cluster parallelization<a class="anchor" aria-label="anchor" href="#cluster-parallelization"></a>
 </h2>
 <p>Parallelizing code using a CCS is more complicated, but
@@ -378,12 +403,14 @@ and/or <code><a href="../reference/set_config.html">set_config()</a></code> are 
 updates. In the <code>main</code> block, <code><a href="../reference/update_sim.html">update_sim()</a></code> is
 called (instead of <code><a href="../reference/run.html">run()</a></code>). In the <code>last</code> block,
 code can remain the same or change as needed. These differences are
-illustrated in the code below.</p>
+illustrated in the code below, which updates the simulation from the <a href="#cluster-parallelization">Cluster parallelization</a> section by
+adding the level value <code>n=500</code> and removing the level value
+<code>n=10</code>.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/update_sim_on_cluster.html">update_sim_on_cluster</a></span><span class="op">(</span></span>
 <span>  first <span class="op">=</span> <span class="op">{</span></span>
 <span>    <span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"sim.rds"</span><span class="op">)</span></span>
-<span>    <span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span>n<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>,<span class="fl">500</span>,<span class="fl">1000</span><span class="op">)</span><span class="op">)</span></span>
+<span>    <span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span>estimator <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"M"</span>,<span class="st">"V"</span><span class="op">)</span>, n <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>,<span class="fl">500</span>,<span class="fl">1000</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="op">}</span>,</span>
 <span>  main <span class="op">=</span> <span class="op">{</span></span>
 <span>    <span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/update_sim.html">update_sim</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -393,8 +420,73 @@ illustrated in the code below.</p>
 <span>  <span class="op">}</span>,</span>
 <span>  cluster_config <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>js<span class="op">=</span><span class="st">"slurm"</span><span class="op">)</span></span>
 <span><span class="op">)</span>        </span></code></pre></div>
+<p>As with <code><a href="../reference/update_sim.html">update_sim()</a></code>, the calls to
+<code><a href="../reference/set_levels.html">set_levels()</a></code> and <code><a href="../reference/set_config.html">set_config()</a></code> should describe
+the entire simulation as it should be <em>after</em> the update. Every
+level variable must be included in <code><a href="../reference/set_levels.html">set_levels()</a></code>, along with
+all of the level values that should be kept, and <code>num_sim</code> is
+the new total number of replicates per scenario. See the <a href="advanced-functionality.html#updating-a-simulation">Advanced
+functionality</a> documentation for more information, including
+restrictions on what can be updated.</p>
 <p>Submission of this code via a job scheduler proceeds in the same
-manner as described earlier for <code><a href="../reference/run_on_cluster.html">run_on_cluster()</a></code>.</p>
+manner as described earlier for <code><a href="../reference/run_on_cluster.html">run_on_cluster()</a></code>, using the
+<code>sim_run</code> values <code>'first'</code>, <code>'main'</code>,
+and <code>'last'</code>. However, the size of the job array may need to
+change, since only the <em>new</em> replicates are run in the
+<code>main</code> block. In the example above, 200 new replicates are
+needed (100 for each of the two scenarios with <code>n=500</code>). The
+value of <code>n_cores</code> is carried over from the original
+simulation, and so the option <code>--array=1-20</code> can be used
+again. If the number of new replicates is smaller than
+<code>n_cores</code>, use <code><a href="../reference/set_config.html">set_config()</a></code> in the
+<code>first</code> block to lower <code>n_cores</code> to at most the
+number of new replicates, and change the job array to match. The number
+of new replicates can be checked by adding the line
+<code>print(vars(sim, "num_sim_total"))</code> to the end of the
+<code>first</code> block.</p>
+<p>To rerun replicates that resulted in errors, specify
+<code>keep_errors=FALSE</code> as an argument to
+<code><a href="../reference/update_sim_on_cluster.html">update_sim_on_cluster()</a></code> itself, rather than to the
+<code><a href="../reference/update_sim.html">update_sim()</a></code> call in the <code>main</code> block (which
+will result in an error when running on a CCS). In this case, the number
+of replicates to run also includes the replicates being rerun, which are
+counted after the <code>first</code> block finishes, and so are not
+included in the value of <code>num_sim_total</code> printed from within
+the <code>first</code> block. If the errors were caused by a function
+defined in the global environment, simply correct the function in your
+code before the call to <code><a href="../reference/update_sim_on_cluster.html">update_sim_on_cluster()</a></code>; as with
+<code><a href="../reference/update_sim.html">update_sim()</a></code>, the current version of the function will be
+used.</p>
+</div>
+<div class="section level3">
+<h3 id="subsetting-a-simulation-on-a-ccs">Subsetting a simulation on a CCS<a class="anchor" aria-label="anchor" href="#subsetting-a-simulation-on-a-ccs"></a>
+</h3>
+<p>The <code><a href="../reference/update_sim_on_cluster.html">update_sim_on_cluster()</a></code> function can also be used to
+“subset” a simulation by removing level values and/or replicates. For
+example, the following <code>first</code> block will remove all results
+with <code>n=10</code> and keep only the first 50 replicates of each
+remaining scenario:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">first</span> <span class="op">=</span> <span class="op">{</span></span>
+<span>  <span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"sim.rds"</span><span class="op">)</span></span>
+<span>  <span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_levels.html">set_levels</a></span><span class="op">(</span>estimator <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"M"</span>,<span class="st">"V"</span><span class="op">)</span>, n <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>,<span class="fl">1000</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">sim</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/compound.html" class="external-link">%&lt;&gt;%</a></span> <span class="fu"><a href="../reference/set_config.html">set_config</a></span><span class="op">(</span>num_sim<span class="op">=</span><span class="fl">50</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<p>If an update only removes level values or replicates, there is
+nothing to run in the <code>main</code> block, and so the job array
+should be skipped; submit the <code>first</code> job, followed by the
+<code>last</code> job:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="ex">sbatch</span> <span class="at">--export</span><span class="op">=</span>sim_run=<span class="st">'first'</span> run_sim.sh</span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="co">#&gt; Submitted batch job 104</span></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="ex">sbatch</span> <span class="at">--export</span><span class="op">=</span>sim_run=<span class="st">'last'</span> <span class="at">--depend</span><span class="op">=</span>afterok:104 run_sim.sh</span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a><span class="co">#&gt; Submitted batch job 105</span></span></code></pre></div>
+<p>Note that the updated simulation object overwrites the existing
+<code>sim.rds</code> file, and that removed results cannot be recovered
+without rerunning the corresponding replicates. If you may need the
+original results, make a copy of <code>sim.rds</code> before updating.
+Alternatively, since subsetting does not involve running any replicates,
+you can load the simulation object with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS()</a></code> in an
+ordinary R session and subset it using <code><a href="../reference/update_sim.html">update_sim()</a></code>.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

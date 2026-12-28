@@ -93,6 +93,30 @@ can be used to manually specify the number of cores to use, as follows.
 sim %<>% set_config(n_cores = 2)
 ```
 
+## Consistency between modes
+
+**SimEngine** is designed so that a simulation will give the same
+results whether it is run serially, using local parallelization, or
+using cluster parallelization, provided that the same seed is used. In
+all cases, the simulation script has access to the objects that are
+visible from where
+[`new_sim()`](https://avi-kenny.github.io/SimEngine/reference/new_sim.md)
+was called, as they exist when the simulation is run or updated (or, on
+a CCS, at the end of the `first` block). With local parallelization,
+packages that are attached in the current R session and options set via
+[`options()`](https://rdrr.io/r/base/options.html) are also applied to
+the other cores. There are a few unavoidable differences to be aware of:
+
+- Replicates that run on different cores cannot share information. A
+  simulation script should not rely on changes that other replicates
+  make to global objects (e.g., using `<<-`).
+- Output printed by the simulation script (e.g., using
+  [`print()`](https://rdrr.io/r/base/print.html)) is not displayed when
+  using local parallelization.
+- If `stop_at_error=TRUE`, a simulation that is run locally will stop
+  with an error. On a CCS, tasks that have not started when an error
+  occurs will be skipped, and results will not be compiled.
+
 ## Cluster parallelization
 
 Parallelizing code using a CCS is more complicated, but **SimEngine** is
@@ -334,14 +358,17 @@ are called to specify the desired updates. In the `main` block,
 is called (instead of
 [`run()`](https://avi-kenny.github.io/SimEngine/reference/run.md)). In
 the `last` block, code can remain the same or change as needed. These
-differences are illustrated in the code below.
+differences are illustrated in the code below, which updates the
+simulation from the [Cluster parallelization](#cluster-parallelization)
+section by adding the level value `n=500` and removing the level value
+`n=10`.
 
 ``` r
 
 update_sim_on_cluster(
   first = {
     sim <- readRDS("sim.rds")
-    sim %<>% set_levels(n=c(100,500,1000))
+    sim %<>% set_levels(estimator = c("M","V"), n = c(100,500,1000))
   },
   main = {
     sim %<>% update_sim()
@@ -353,6 +380,89 @@ update_sim_on_cluster(
 )        
 ```
 
+As with
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md),
+the calls to
+[`set_levels()`](https://avi-kenny.github.io/SimEngine/reference/set_levels.md)
+and
+[`set_config()`](https://avi-kenny.github.io/SimEngine/reference/set_config.md)
+should describe the entire simulation as it should be *after* the
+update. Every level variable must be included in
+[`set_levels()`](https://avi-kenny.github.io/SimEngine/reference/set_levels.md),
+along with all of the level values that should be kept, and `num_sim` is
+the new total number of replicates per scenario. See the [Advanced
+functionality](https://avi-kenny.github.io/SimEngine/articles/advanced-functionality.html#updating-a-simulation)
+documentation for more information, including restrictions on what can
+be updated.
+
 Submission of this code via a job scheduler proceeds in the same manner
 as described earlier for
-[`run_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/run_on_cluster.md).
+[`run_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/run_on_cluster.md),
+using the `sim_run` values `'first'`, `'main'`, and `'last'`. However,
+the size of the job array may need to change, since only the *new*
+replicates are run in the `main` block. In the example above, 200 new
+replicates are needed (100 for each of the two scenarios with `n=500`).
+The value of `n_cores` is carried over from the original simulation, and
+so the option `--array=1-20` can be used again. If the number of new
+replicates is smaller than `n_cores`, use
+[`set_config()`](https://avi-kenny.github.io/SimEngine/reference/set_config.md)
+in the `first` block to lower `n_cores` to at most the number of new
+replicates, and change the job array to match. The number of new
+replicates can be checked by adding the line
+`print(vars(sim, "num_sim_total"))` to the end of the `first` block.
+
+To rerun replicates that resulted in errors, specify `keep_errors=FALSE`
+as an argument to
+[`update_sim_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/update_sim_on_cluster.md)
+itself, rather than to the
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md)
+call in the `main` block (which will result in an error when running on
+a CCS). In this case, the number of replicates to run also includes the
+replicates being rerun, which are counted after the `first` block
+finishes, and so are not included in the value of `num_sim_total`
+printed from within the `first` block. If the errors were caused by a
+function defined in the global environment, simply correct the function
+in your code before the call to
+[`update_sim_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/update_sim_on_cluster.md);
+as with
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md),
+the current version of the function will be used.
+
+### Subsetting a simulation on a CCS
+
+The
+[`update_sim_on_cluster()`](https://avi-kenny.github.io/SimEngine/reference/update_sim_on_cluster.md)
+function can also be used to “subset” a simulation by removing level
+values and/or replicates. For example, the following `first` block will
+remove all results with `n=10` and keep only the first 50 replicates of
+each remaining scenario:
+
+``` r
+
+first = {
+  sim <- readRDS("sim.rds")
+  sim %<>% set_levels(estimator = c("M","V"), n = c(100,1000))
+  sim %<>% set_config(num_sim=50)
+}
+```
+
+If an update only removes level values or replicates, there is nothing
+to run in the `main` block, and so the job array should be skipped;
+submit the `first` job, followed by the `last` job:
+
+``` bash
+sbatch --export=sim_run='first' run_sim.sh
+#> Submitted batch job 104
+sbatch --export=sim_run='last' --depend=afterok:104 run_sim.sh
+#> Submitted batch job 105
+```
+
+Note that the updated simulation object overwrites the existing
+`sim.rds` file, and that removed results cannot be recovered without
+rerunning the corresponding replicates. If you may need the original
+results, make a copy of `sim.rds` before updating. Alternatively, since
+subsetting does not involve running any replicates, you can load the
+simulation object with
+[`readRDS()`](https://rdrr.io/r/base/readRDS.html) in an ordinary R
+session and subset it using
+[`update_sim()`](https://avi-kenny.github.io/SimEngine/reference/update_sim.md).
