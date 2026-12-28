@@ -138,6 +138,14 @@ cluster_execute <- function(
     ..sim <- get(..sim_var, envir=..env_calling)
     # .add_objs(..env_calling, ..sim$vars$env) # Phasing out with SimEngine 1.2.1
 
+    # Refresh the objects available to the simulation script, as is done by
+    #     run() and update_sim() when running locally. This is done here, rather
+    #     than relying on the `main` block, so that objects that were created or
+    #     changed since set_script() was called (including since the original
+    #     run, if this is an update) are stored in the simulation object and are
+    #     therefore the same for all tasks.
+    add_calling_objects(..sim)
+
     # Mark replicates that had errors to be run again
     if (update_switch && !keep_errors) { ..sim <- rerun_errors(..sim) }
 
@@ -217,7 +225,15 @@ cluster_execute <- function(
       # add_to_tid <- as.numeric(Sys.getenv("sim_add_to_tid")) # Deprecated 2024-03-08
       # if (!is.na(add_to_tid)) { tid <- tid + add_to_tid } # Deprecated 2024-03-08
 
-      if (tid<1 || tid>..sim$vars$num_sim_total) {
+      if (..sim$vars$num_sim_total==0) {
+
+        stop(paste(
+          "There are no replicates to run, so the `main` block should be",
+          "skipped. To rerun replicates that had errors, specify",
+          "keep_errors=FALSE as an argument to update_sim_on_cluster()."
+        ))
+
+      } else if (tid<1 || tid>..sim$vars$num_sim_total) {
 
         stop(paste(
           "Task ID is invalid; must be an integer between 1 and",
@@ -351,6 +367,9 @@ cluster_execute <- function(
         } else {
           ..sim$warnings <- "No warnings"
         }
+
+        # Results are compiled by task, so sort them
+        ..sim <- sort_output(..sim)
 
       } else {
 

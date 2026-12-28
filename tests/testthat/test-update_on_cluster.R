@@ -74,7 +74,7 @@ Sys.setenv(sim_run="")
 sim <- update_c(TRUE)
 test_that("run_on_cluster() works locally", {
   expect_equal(class(sim), "sim_obj")
-  expect_equal(sim$results$sum, c(6,7,6,7,7,7,8,8))
+  expect_equal(sim$results$sum, c(6,6,7,7,7,7,8,8))
   expect_equal(sim$errors, "No errors")
   expect_equal(sim$config$num_sim, 2)
 })
@@ -138,7 +138,7 @@ sim <- readRDS("sim.rds")
 
 test_that("update_sim_on_cluster() 'last' section works", {
   expect_equal(dir.exists("sim_results"), FALSE)
-  expect_equal(sim$results$sum, c(6,7,6,7,7,7,8,8))
+  expect_equal(sim$results$sum, c(6,6,7,7,7,7,8,8))
   expect_equal(sim$errors, "No errors")
   expect_equal(sim$config$num_sim, 2)
 })

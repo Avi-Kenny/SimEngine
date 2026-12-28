@@ -16,6 +16,13 @@
 - Expanded the documentation on updating and subsetting simulations, both locally (Advanced functionality vignette) and on a cluster (Parallelization vignette). See [https://github.com/Avi-Kenny/SimEngine/issues/88](https://github.com/Avi-Kenny/SimEngine/issues/88).
 - Fixed the `keep_errors=FALSE` option of `update_sim()` and `update_sim_on_cluster()`, which previously had no effect; replicates that had errors are now rerun.
 - Fixed a bug in which level values or replicates that were removed and later added back (via `set_levels()` or `set_config()`) were never run, both before and after the initial call to `run()`.
+- Simulations now behave more consistently when run serially, in parallel locally, and on a cluster:
+    - Results, errors, and warnings are always sorted by `level_id` and `rep_id`, including after an update.
+    - When running in parallel locally, packages attached in the current session, options set via `options()`, and S4 methods are now available to the simulation script.
+    - On a cluster, objects created or changed after `set_script()` is called are now available to the simulation script, and `update_sim_on_cluster()` uses the current versions of functions and objects, rather than those stored when the simulation was first run.
+    - A simulation object that is loaded from a file, or created before another simulation object, can now be run or updated correctly if it is run in parallel or uses `batch()` or `use_method()`. Packages specified via `set_config()` are loaded if needed.
+    - If an update removes all replicates that had errors, `sim$errors` and the run state are now updated accordingly when running locally.
+    - Specifying `keep_errors=FALSE` in a call to `update_sim()` on a cluster (rather than in `update_sim_on_cluster()`) now results in an error.
 
 # SimEngine 1.3.0
 

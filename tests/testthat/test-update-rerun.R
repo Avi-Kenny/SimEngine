@@ -139,9 +139,7 @@ test_that("update_sim(keep_errors=FALSE) works if all replicates had errors", {
   expect_equal(sim$vars$run_state, "run, no errors")
 })
 
-# update_sim_on_cluster(); the error is fixed by correcting a level value. The
-#     helper function is also redefined, but the version stored in the simulation
-#     object when it was originally run should be used (this is intentional)
+# update_sim_on_cluster(); the error is fixed by correcting a level value
 ur_run_c <- function() {
   ur_helper <- function(x) { if (is.na(x)) { stop("boom") }; x }
   run_on_cluster(
@@ -158,7 +156,6 @@ ur_run_c <- function() {
   if (Sys.getenv("sim_run")=="") { return(sim) }
 }
 ur_update_c <- function(sim_old=NULL, keep_errors=FALSE) {
-  ur_helper <- function(x) { 100 }
   update_sim_on_cluster(
     first = {
       if (is.null(sim_old)) { sim <- readRDS("sim.rds") } else {

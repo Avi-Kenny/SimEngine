@@ -47,6 +47,17 @@ run.sim_obj <- function(sim) {
   #     is needed when running in parallel; see add_calling_objects)
   add_calling_objects(sim)
 
+  # Set the global reference to the environment of this simulation, which is
+  #     used by batch() and use_method(). This was set by new_sim(), but may
+  #     not be correct if the simulation object was loaded from a file or if
+  #     another simulation object has since been created.
+  ..e <- .GlobalEnv
+  assign(x="..env", value=sim$vars$env, envir=..e)
+
+  # Load packages; these were loaded by set_config(), but may not be if the
+  #     simulation object was loaded from a file
+  for (pkg in sim$config$packages) { do.call("library", list(pkg)) }
+
   # # This allows for update_on_cluster() to be run locally
   # if (sim$config$parallel=="cluster" && !running_on_ccs()) {
   #   sim$config$parallel <- "none"
@@ -62,16 +73,17 @@ run.sim_obj <- function(sim) {
 
   } else if (sim$config$parallel) {
 
-    # Create cluster and export everything in env
+    # Create cluster, make the worker sessions resemble this one, and export
+    #     everything in env
     ..cl <- parallel::makeCluster(sim$config$n_cores)
+    on.exit(parallel::stopCluster(..cl), add=TRUE)
+    setup_workers(..cl, required=c(sim$config$packages, "magrittr"))
     parallel::clusterExport(..cl, ls(sim$vars$env, all.names=T), sim$vars$env)
-    ..packages <- c(sim$config$packages, "magrittr")
-    parallel::clusterExport(..cl, c("sim","..packages"), environment())
+    parallel::clusterExport(..cl, "sim", environment())
     parallel::clusterExport(..cl, "..env", .GlobalEnv)
-    parallel::clusterCall(..cl, function(x) {.libPaths(x)}, .libPaths())
-    parallel::clusterEvalQ(..cl, sapply(..packages, function(p) {
-      do.call("library", list(p))
-    }))
+
+    # Register S4 classes and methods that were exported
+    parallel::clusterCall(..cl, methods::cacheMetaData, .GlobalEnv, TRUE)
 
   } else {
 
@@ -307,8 +319,6 @@ run.sim_obj <- function(sim) {
                 "e key `", r_names[index], "`."))
   }
 
-  # Stop cluster
-  if (exists("..cl")) { parallel::stopCluster(..cl) }
 
   # Separate errors from results
   results_lists_ok <- list()
@@ -452,6 +462,9 @@ run.sim_obj <- function(sim) {
     sim$warnings <- as.data.frame(warnings_df)
 
   }
+
+  # Sort output, since the order in which replicates finish varies by mode
+  sim <- sort_output(sim)
 
   # Set states
   if (num_warn==0) { sim$warnings <- "No warnings" }

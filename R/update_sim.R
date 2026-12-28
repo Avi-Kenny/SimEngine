@@ -12,9 +12,9 @@
 #'     function
 #' @param keep_errors logical (\code{TRUE} by default); if \code{TRUE}, do not
 #'     try to re-run simulation reps that results in errors previously; if
-#'     \code{FALSE}, attempt to run those reps again. This has no effect when
-#'     running on a cluster computing system; use the \code{keep_errors}
-#'     argument of \code{\link{update_sim_on_cluster}} instead.
+#'     \code{FALSE}, attempt to run those reps again. When running
+#'     on a cluster computing system, use the \code{keep_errors} argument of
+#'     \code{\link{update_sim_on_cluster}} instead.
 #' @details \itemize{
 #'   \item{It is not possible to add new level variables, only new levels of the
 #'   existing variables. Because of this, it is best practice to include all
@@ -68,6 +68,14 @@ update_sim.sim_obj <- function(sim, keep_errors=T) {
     # If on cluster, delete old results/errors/warnings; note that keep_errors
     #     is handled by cluster_execute(), since the set of replicates to run
     #     must be determined in the `first` block
+    if (!keep_errors && is.data.frame(sim$errors)) {
+      grid <- sim$internals$sim_uid_grid
+      if (any(sim$errors$sim_uid %in% grid$sim_uid[grid$active])) {
+        stop(paste("When running on a cluster, keep_errors=FALSE must be",
+                   "specified as an argument to update_sim_on_cluster(), rather",
+                   "than update_sim()"))
+      }
+    }
     sim$results <- NULL
     sim$results_complex <- list()
     sim$errors <- NULL
@@ -117,10 +125,16 @@ update_sim.sim_obj <- function(sim, keep_errors=T) {
     sim$vars$total_runtime <- sum(sim$vars$total_runtime,
                                   sim_copy$vars$total_runtime)
 
-    # Update run_state variable
-    sim$vars$run_state <- update_run_state(sim)
+  } else {
+
+    # Replicates may have been removed, so set the character states if needed
+    sim <- combine_original_with_update(sim, NULL, list(), NULL, NULL)
+    sim$vars$end_time <- Sys.time()
 
   }
+
+  # Update run_state variable
+  sim$vars$run_state <- update_run_state(sim)
 
   return (sim)
 

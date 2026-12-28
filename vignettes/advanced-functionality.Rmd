@@ -336,7 +336,7 @@ sim %<>% update_sim(keep_errors=FALSE)
 print(sim$errors)
 ```
 
-Since the simulation script itself cannot be changed after a simulation has been run, this option is useful when the error can be fixed by correcting a level value (as above) or a function or object that is used by the script (the latter does not apply to simulations updated on a cluster computing system; see the [Parallelization](parallelization.html#updating-a-simulation-on-a-ccs) documentation). Note that replicates that ran successfully are not rerun, and so their results will not reflect the changes.
+Since the simulation script itself cannot be changed after a simulation has been run, this option is useful when the error can be fixed by correcting a level value (as above) or a function or object that is used by the script. Note that replicates that ran successfully are not rerun, and so their results will not reflect the changes.
 
 The workflow demonstrated above can be useful to pinpoint errors, but it has two main drawbacks. First, it is undesirable to run a time-consuming simulation involving hundreds or thousands of replicates, only to find at the end that every replicate failed because of a typo. It may therefore useful to stop an entire simulation after a single error has occurred. Second, it can sometimes be difficult to determine exactly what caused an error without making use of more advanced debugging tools. For both of these situations, **SimEngine** includes the following configuration option:
 

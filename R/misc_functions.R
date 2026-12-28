@@ -369,7 +369,7 @@ combine_original_with_update <- function(
   if (is_empty(sim$errors)) { sim$errors <- "No errors" }
   if (is_empty(sim$warnings)) { sim$warnings <- "No warnings" }
 
-  return(sim)
+  return(sort_output(sim))
 
 }
 
@@ -490,6 +490,87 @@ delete_inactive_rwe <- function(sim) {
   }
 
   return(sim)
+
+}
+
+
+
+#' Sort results, errors, warnings, and complex results
+#'
+#' @description Ensures that output is in the same order regardless of how the
+#'     simulation was run (serially, in parallel, or on a cluster) and whether
+#'     or not it was updated.
+#' @param sim A simulation object of class \code{sim_obj}, usually created by
+#'     \code{\link{new_sim}}
+#' @return The simulation object, with results/errors/warnings sorted by
+#'     level_id and rep_id, and complex results sorted by sim_uid
+#' @noRd
+sort_output <- function(sim) {
+
+  for (key in c("results", "errors", "warnings")) {
+    df <- sim[[key]]
+    if (is.data.frame(df)) {
+      df <- df[order(df$level_id, df$rep_id), , drop=FALSE]
+      rownames(df) <- NULL
+      sim[[key]] <- df
+    }
+  }
+
+  if (length(sim$results_complex)>0) {
+    uids <- as.numeric(sub("sim_uid_", "", names(sim$results_complex)))
+    sim$results_complex <- sim$results_complex[order(uids)]
+  }
+
+  return(sim)
+
+}
+
+
+
+#' Make worker sessions resemble the main R session
+#'
+#' @description Attaches the packages that are attached in the main session
+#'     (in the same order, so that masking is the same) and copies options, so
+#'     that a simulation script behaves the same way in parallel as it does when
+#'     run serially.
+#' @param cl A cluster created by parallel::makeCluster
+#' @param required Character vector of packages for which an error should be
+#'     thrown if they cannot be loaded. Other attached packages are skipped if
+#'     they can't be loaded (e.g., if loaded via devtools::load_all()).
+#' @return NULL (invisibly)
+#' @noRd
+setup_workers <- function(cl, required) {
+
+  # Note: search() lists the most recently attached package first
+  pkgs <- grep("^package:", rev(search()), value=TRUE)
+  pkgs <- unique(c(sub("^package:", "", pkgs), required))
+
+  # Options related to the R session itself (rather than computation) are not
+  #     copied, nor are options that are functions, calls, etc.
+  opts <- options()
+  opts <- opts[vapply(opts, function(o) { is.atomic(o) || is.list(o) },
+                      logical(1))]
+  opts <- opts[!(names(opts) %in% c("device", "echo", "editor", "pager",
+                                    "browser", "error"))]
+
+  setup <- function(libs, pkgs, required, opts) {
+    .libPaths(libs)
+    for (pkg in pkgs) {
+      if (pkg %in% required) {
+        library(pkg, character.only=TRUE)
+      } else {
+        suppressWarnings(suppressPackageStartupMessages(
+          require(pkg, character.only=TRUE, quietly=TRUE)
+        ))
+      }
+    }
+    options(opts)
+    return(NULL)
+  }
+  environment(setup) <- baseenv() # Avoids sending this environment to workers
+  parallel::clusterCall(cl, setup, .libPaths(), pkgs, required, opts)
+
+  return(invisible(NULL))
 
 }
 
